@@ -1009,7 +1009,7 @@
       const nodeDown = Array.isArray(fleet.down_hosts) ? fleet.down_hosts.length : 0;
       const serviceTotal = Math.max(0, Number.parseInt(services.checked, 10) || 0);
       const serviceDown = Array.isArray(services.unavailable) ? services.unavailable.length : 0;
-      const signals = ["suricata_alerts", "pfsense_high_alerts", "opencanary_interactions", "crowdsec_scenarios", "zeek_notices"]
+      const signals = ["suricata_alerts", "firewall_high_alerts", "opencanary_interactions", "crowdsec_scenarios", "zeek_notices"]
         .reduce((total, key) => total + Math.max(0, Number.parseInt(security[key], 10) || 0), 0);
       const actionCount = Math.max(0, Number.parseInt(summary.action_count, 10) || 0);
       const card = document.getElementById("socCard");
@@ -1314,7 +1314,7 @@
         const nodeDown = Array.isArray(fleet.down_hosts) ? fleet.down_hosts.length : 0;
         const serviceTotal = Math.max(0, Number.parseInt(services.checked, 10) || 0);
         const serviceDown = Array.isArray(services.unavailable) ? services.unavailable.length : 0;
-        const signals = ["suricata_alerts", "pfsense_high_alerts", "opencanary_interactions", "crowdsec_scenarios", "zeek_notices"]
+        const signals = ["suricata_alerts", "firewall_high_alerts", "opencanary_interactions", "crowdsec_scenarios", "zeek_notices"]
           .reduce((total, key) => total + Math.max(0, Number.parseInt(security[key], 10) || 0), 0);
         const value = ["healthy", "warning", "critical"].includes(status)
           ? `${titleCase(status)} · ${actionCount} action${actionCount === 1 ? "" : "s"}`

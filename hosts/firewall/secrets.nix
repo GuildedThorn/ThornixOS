@@ -2,7 +2,7 @@
 {
   sops.defaultSopsFile = ./secrets.yaml;
 
-  # Preserve pfSense's SSH host key during installation. Its corresponding
+  # Preserve the firewall's SSH host key across reinstalls. Its corresponding
   # age recipient encrypts this file and avoids changing the known-host key.
   sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 

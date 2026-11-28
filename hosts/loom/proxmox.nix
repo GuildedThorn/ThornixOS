@@ -31,7 +31,7 @@
     ];
     readyLines = [
       "Loom: https://loom.guildedthorn.arpa/"
-      "Add a pfSense host override for loom.guildedthorn.arpa -> 172.16.25.62."
+      "Add a firewall host override for loom.guildedthorn.arpa -> 172.16.25.62."
       "Open Loom in a trusted browser and create the first n8n owner account."
     ];
   };

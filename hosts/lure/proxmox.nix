@@ -23,7 +23,7 @@
     readyLines = [
       "Lure is listening on its declared decoy ports at 172.16.25.58."
       "There is intentionally no administration web UI."
-      "Add a pfSense host override for lure.guildedthorn.arpa -> 172.16.25.58."
+      "Add a firewall host override for lure.guildedthorn.arpa -> 172.16.25.58."
     ];
   };
 }

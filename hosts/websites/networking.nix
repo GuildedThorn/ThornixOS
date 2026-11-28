@@ -21,7 +21,7 @@
     ];
 
     # Kept as a belt-and-suspenders pin: the SeaweedFS S3 cert is issued
-    # for the hostname, so this name must resolve even if pfSense DNS is
+    # for the hostname, so this name must resolve even if firewall DNS is
     # briefly down.
     hosts = {
       "172.16.25.4" = [ "truenas.guildedthorn.arpa" ];

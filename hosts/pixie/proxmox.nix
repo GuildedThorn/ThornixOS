@@ -29,7 +29,7 @@
     tftpChecks = [ "tftp://172.16.25.53/undionly.kpxe" ];
     readyLines = [
       "Boot menu: http://pixie.guildedthorn.arpa/boot.ipxe"
-      "pfSense remains the DHCP authority; configure its PXE next-server as 172.16.25.53."
+      "The firewall remains the DHCP authority; configure its PXE next-server as 172.16.25.53."
     ];
   };
 }

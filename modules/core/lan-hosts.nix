@@ -21,9 +21,9 @@ let
   );
 in
 {
-  # Fixed /etc/hosts entries for the LAN's static addresses. pfSense's
+  # Fixed /etc/hosts entries for the LAN's static addresses. The firewall's
   # Unbound is authoritative for guildedthorn.arpa, but not every host
-  # resolves through pfSense yet (roaming laptop, hosts still on stale
+  # resolves through it yet (roaming laptop, hosts still on stale
   # deploys) — baking the static addresses in keeps fleet-internal names
   # (Loki push, Prometheus scrapes, S3) working no matter which
   # nameserver a host is using.
@@ -41,7 +41,6 @@ in
             "threadfin.guildedthorn.arpa"
             "wiki.guildedthorn.arpa"
           ];
-          "172.16.25.1" = [ "pfsense.guildedthorn.arpa" ];
           "172.16.25.4" = [
             "truenas.guildedthorn.arpa"
             "forgejo.guildedthorn.arpa"

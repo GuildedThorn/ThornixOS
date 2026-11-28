@@ -99,8 +99,8 @@ let
       loki_instant "sum by (host) (count_over_time({job=\"systemd-journal\"}[$WINDOW]))"
       echo; echo '=== suricata EVE alerts ==='
       loki_range '{job="suricata"} | json | event_type = "alert"' 100
-      echo; echo '=== pfSense perimeter suricata priority 1-2 ==='
-      loki_range '{job="syslog"} |~ "Priority: [12]"' 50
+      echo; echo '=== NixOS firewall Suricata high-severity alerts ==='
+      loki_range '{job="suricata",host="firewall"} | json | alert_severity <= 2' 50
       echo; echo '=== SSH authentication failures ==='
       loki_range '{job="systemd-journal", unit=~"sshd(-session)?.service"} |~ "Failed password|Invalid user"' 100
       echo; echo '=== CrowdSec scenario hits ==='

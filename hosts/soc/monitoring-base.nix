@@ -1,7 +1,7 @@
 { inputs, ... }:
 {
-  # pfSense cannot run Alloy itself, so its high-priority IDS source
-  # addresses are enriched here after rsyslog receives them.
+  # Suricata and Zeek sensors enrich source addresses locally before
+  # shipping the events to Loki.
   thorn.geoip.enable = true;
 
   # Trust the LAN CA so Loki's S3 client can verify the SeaweedFS

@@ -97,11 +97,11 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "pfSense IDS ($range)",
+      "title": "Firewall IDS ($range)",
       "gridPos": { "x": 9, "y": 1, "w": 3, "h": 4 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"syslog\"} |= \"[Priority:\" [$range]))", "instant": true }
+        { "refId": "A", "expr": "sum(count_over_time({job=\"suricata\",host=\"firewall\"} | json | alert_severity <= 2 [$range]))", "instant": true }
       ],
       "fieldConfig": {
         "defaults": {
@@ -234,8 +234,7 @@
       "gridPos": { "x": 0, "y": 14, "w": 12, "h": 8 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"suricata\"} | json | event_type = \"alert\" [$__auto]))", "queryType": "range", "legendFormat": "websites (host)" },
-        { "refId": "B", "expr": "sum(count_over_time({job=\"syslog\"} |= \"[Priority:\" [$__auto]))", "queryType": "range", "legendFormat": "pfSense (perimeter)" }
+        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"suricata\"} | json | event_type = \"alert\" [$__auto]))", "queryType": "range", "legendFormat": "{{host}}" }
       ],
       "fieldConfig": {
         "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 12, "showPoints": "never", "gradientMode": "opacity" }, "unit": "short", "min": 0 },
@@ -310,11 +309,11 @@
     {
       "id": 13,
       "type": "logs",
-      "title": "Suricata alerts — pfSense (perimeter)",
+      "title": "Suricata high-severity alerts — firewall",
       "gridPos": { "x": 12, "y": 31, "w": 12, "h": 9 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "{job=\"syslog\"} |= \"[Priority:\"", "queryType": "range" }
+        { "refId": "A", "expr": "{job=\"suricata\",host=\"firewall\"} | json | alert_severity <= 2 | line_format \"[{{.alert_severity}}] {{.alert_signature}}  {{.src_ip}} -> {{.dest_ip}}  community_id={{.community_id}}\"", "queryType": "range" }
       ],
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" }
     },

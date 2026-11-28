@@ -157,6 +157,57 @@ def ensure_service(parent, name, protocol, ports, description=""):
     )
 
 
+def correct_fields(obj, **fields):
+    """Apply a narrow correction to known stale fields on an existing object."""
+    changed = False
+    for field, value in fields.items():
+        if getattr(obj, field) != value:
+            setattr(obj, field, value)
+            changed = True
+    if changed:
+        obj.full_clean()
+        obj.save()
+        STATS["filled"] += 1
+    return obj
+
+
+def rename_device(site, old_name, new_name):
+    old = Device.objects.filter(site=site, name=old_name).first()
+    if old is None:
+        return
+    conflict = Device.objects.filter(site=site, name=new_name).exclude(pk=old.pk).first()
+    if conflict is not None:
+        raise RuntimeError(f"both {old_name} and {new_name} devices exist at {site}")
+    correct_fields(old, name=new_name)
+
+
+def rename_interface(device, old_name, new_name):
+    old = Interface.objects.filter(device=device, name=old_name).first()
+    if old is None:
+        return
+    conflict = (
+        Interface.objects.filter(device=device, name=new_name).exclude(pk=old.pk).first()
+    )
+    if conflict is not None:
+        raise RuntimeError(
+            f"{device} has both {old_name} and {new_name} interfaces"
+        )
+    correct_fields(old, name=new_name)
+
+
+def delete_legacy_services(parent, names):
+    content_type = ContentType.objects.get_for_model(parent)
+    legacy = Service.objects.filter(
+        parent_object_type=content_type,
+        parent_object_id=parent.pk,
+        name__in=names,
+    )
+    count = legacy.count()
+    if count:
+        legacy.delete()
+        STATS["filled"] += count
+
+
 @transaction.atomic
 def seed():
     site = ensure(
@@ -185,7 +236,6 @@ def seed():
         name: ensure(Platform, {"name": name}, {"slug": slug})
         for name, slug in (
             ("NixOS", "nixos"),
-            ("pfSense Plus", "pfsense-plus"),
             ("TrueNAS SCALE", "truenas-scale"),
         )
     }
@@ -227,10 +277,14 @@ def seed():
     }
 
     device_types = {
-        "pfsense": ensure(
+        "firewall": ensure(
             DeviceType,
             {"manufacturer": manufacturers["Netgate"], "model": "XG-2758"},
-            {"slug": "xg-2758", "u_height": 1, "description": "Netgate security appliance"},
+            {
+                "slug": "xg-2758",
+                "u_height": 1,
+                "description": "Netgate security appliance running NixOS",
+            },
         ),
         "mac": ensure(
             DeviceType,
@@ -276,62 +330,98 @@ def seed():
         ),
     }
 
-    pfsense = ensure(
+    rename_device(site, "pfsense", "firewall")
+    firewall = ensure(
         Device,
-        {"site": site, "name": "pfsense"},
+        {"site": site, "name": "firewall"},
         {
-            "device_type": device_types["pfsense"],
+            "device_type": device_types["firewall"],
             "role": roles["firewall"],
-            "platform": platforms["pfSense Plus"],
+            "platform": platforms["NixOS"],
             "status": "active",
             "serial": "0908161085",
-            "description": "ThornCloud edge router, firewall, and VPN concentrator",
+            "description": "NixOS edge router, firewall, and VPN concentrator",
             "comments": "Netgate Device ID: ea008528ef5a76897829. No VLANs are configured.",
         },
     )
-    pfsense_wan = ensure_interface(
-        pfsense,
-        "WAN",
-        "10gbase-sr",
-        description="Known address 64.53.182.82; prefix length is not documented",
+    correct_fields(
+        firewall,
+        device_type=device_types["firewall"],
+        platform=platforms["NixOS"],
+        description="NixOS edge router, firewall, and VPN concentrator",
     )
-    pfsense_lan = ensure_interface(
-        pfsense,
-        "igb0 / LAN",
+    correct_fields(
+        device_types["firewall"],
+        description="Netgate security appliance running NixOS",
+    )
+    legacy_platform = Platform.objects.filter(slug="pfsense-plus").first()
+    if legacy_platform is not None and not Device.objects.filter(
+        platform=legacy_platform
+    ).exists():
+        legacy_platform.delete()
+        STATS["filled"] += 1
+
+    rename_interface(firewall, "WAN", "wan")
+    rename_interface(firewall, "igb0 / LAN", "lan")
+    rename_interface(firewall, "igb1 / OPT1", "opt1")
+    rename_interface(firewall, "OPT3 / ThornVPN", "retired-openvpn")
+    rename_interface(firewall, "WireGuard", "wg0")
+
+    firewall_wan = ensure_interface(
+        firewall,
+        "wan",
+        "10gbase-sr",
+        description="WAN; address assigned by ISP via DHCP",
+    )
+    firewall_lan = ensure_interface(
+        firewall,
+        "lan",
         "1000base-t",
         description="192.168.1.0/24 via the Netgear GS308E",
     )
-    pfsense_opt1 = ensure_interface(
-        pfsense,
-        "igb1 / OPT1",
+    firewall_opt1 = ensure_interface(
+        firewall,
+        "opt1",
         "1000base-t",
         description="172.16.25.0/24 via the Cisco Catalyst 3560G",
     )
-    pfsense_openvpn = ensure_interface(
-        pfsense,
-        "OPT3 / ThornVPN",
+    firewall_openvpn = ensure_interface(
+        firewall,
+        "retired-openvpn",
         "virtual",
-        description="OpenVPN road-warrior network",
+        enabled=False,
+        description="Retired OpenVPN road-warrior network",
     )
-    pfsense_wireguard = ensure_interface(
-        pfsense,
-        "WireGuard",
+    firewall_wireguard = ensure_interface(
+        firewall,
+        "wg0",
         "virtual",
         description="WireGuard road-warrior network",
     )
-    ensure_mac(pfsense_opt1, "00:08:a2:0b:12:76")
-    set_primary_ip(
-        pfsense,
-        ensure_ip(
-            pfsense_lan,
-            "192.168.1.1/24",
-            "pfsense.guildedthorn.arpa",
-            "LAN gateway",
-        ),
+    correct_fields(firewall_wan, description="WAN; address assigned by ISP via DHCP")
+    correct_fields(
+        firewall_openvpn,
+        enabled=False,
+        description="Retired OpenVPN road-warrior network",
     )
-    ensure_ip(pfsense_opt1, "172.16.25.1/24", description="OPT1 gateway")
-    ensure_ip(pfsense_openvpn, "10.0.8.1/24", description="OpenVPN gateway")
-    ensure_ip(pfsense_wireguard, "10.10.10.1/24", description="WireGuard gateway")
+    ensure_mac(firewall_lan, "00:08:a2:0b:12:75")
+    ensure_mac(firewall_opt1, "00:08:a2:0b:12:76")
+    ensure_mac(firewall_wan, "00:08:a2:0b:12:73")
+    lan_gateway_ip = ensure_ip(
+        firewall_lan,
+        "192.168.1.1/24",
+        "firewall.guildedthorn.arpa",
+        "LAN gateway",
+    )
+    correct_fields(
+        lan_gateway_ip,
+        dns_name="firewall.guildedthorn.arpa",
+        description="LAN gateway",
+    )
+    set_primary_ip(firewall, lan_gateway_ip)
+    ensure_ip(firewall_opt1, "172.16.25.1/24", description="OPT1 gateway")
+    ensure_ip(firewall_openvpn, "10.0.8.1/24", description="Retired OpenVPN gateway")
+    ensure_ip(firewall_wireguard, "10.10.10.1/24", description="WireGuard gateway")
 
     lan_switch = ensure(
         Device,
@@ -340,10 +430,11 @@ def seed():
             "device_type": device_types["lan-switch"],
             "role": roles["switch"],
             "status": "active",
-            "description": "Flat LAN distribution switch on pfSense igb0",
+            "description": "Flat LAN distribution switch on firewall lan",
             "comments": "Physical switch port assignments and management address are not yet documented.",
         },
     )
+    correct_fields(lan_switch, description="Flat LAN distribution switch on firewall lan")
     opt1_switch = ensure(
         Device,
         {"site": site, "name": "opt1-switch"},
@@ -351,9 +442,13 @@ def seed():
             "device_type": device_types["opt1-switch"],
             "role": roles["switch"],
             "status": "active",
-            "description": "Flat OPT1 services-network switch on pfSense igb1",
+            "description": "Flat OPT1 services-network switch on firewall opt1",
             "comments": "Physical switch port assignments and management address are not yet documented.",
         },
+    )
+    correct_fields(
+        opt1_switch,
+        description="Flat OPT1 services-network switch on firewall opt1",
     )
 
     mac = ensure(
@@ -470,7 +565,7 @@ def seed():
         vrf=None,
         address__net_host="192.168.1.74",
     ).first()
-    if scout_wifi_ip is not None and scout_wifi_ip.assigned_object == pfsense_lan:
+    if scout_wifi_ip is not None and scout_wifi_ip.assigned_object == firewall_lan:
         scout_wifi_ip.assigned_object = scout_wifi
         scout_wifi_ip.dns_name = "scout.guildedthorn.arpa"
         scout_wifi_ip.description = "Scout home Wi-Fi address"
@@ -536,16 +631,17 @@ def seed():
     )
 
     for prefix, description in (
-        ("192.168.1.0/24", "Main LAN on pfSense igb0; flat and untagged"),
-        ("172.16.25.0/24", "OPT1 services network on pfSense igb1; flat and untagged"),
-        ("10.0.8.0/24", "ThornVPN OpenVPN road-warrior network"),
+        ("192.168.1.0/24", "Main LAN on firewall lan; flat and untagged"),
+        ("172.16.25.0/24", "OPT1 services network on firewall opt1; flat and untagged"),
+        ("10.0.8.0/24", "Retired OpenVPN road-warrior network"),
         ("10.10.10.0/24", "WireGuard road-warrior network"),
     ):
-        ensure(
+        network = ensure(
             Prefix,
             {"prefix": prefix, "vrf": None},
             {"scope": site, "status": "active", "description": description},
         )
+        correct_fields(network, description=description)
 
     cluster_type = ensure(
         ClusterType,
@@ -821,12 +917,18 @@ def seed():
         vms[name] = vm
         vm_ips[name] = ip
 
+    delete_legacy_services(
+        firewall,
+        {"pfSense HTTPS", "OpenVPN", "ThornVPN"},
+    )
+    delete_legacy_services(vms["soc"], {"pfSense syslog"})
+
     services = (
-        (pfsense, "pfSense HTTPS", "tcp", [443], "Web administration"),
-        (pfsense, "SSH", "tcp", [22], "Key-only administration"),
-        (pfsense, "Node exporter", "tcp", [9100], "SOC metrics scrape"),
-        (pfsense, "OpenVPN", "udp", [1194], "ThornVPN"),
-        (pfsense, "WireGuard", "udp", [4501], "Road-warrior endpoint"),
+        (firewall, "SSH", "tcp", [22], "Key-only administration"),
+        (firewall, "Node exporter", "tcp", [9100], "SOC metrics scrape"),
+        (firewall, "Unbound exporter", "tcp", [9167], "SOC-only DNS metrics scrape"),
+        (firewall, "Kea exporter", "tcp", [9547], "SOC-only DHCP metrics scrape"),
+        (firewall, "WireGuard", "udp", [4501], "Road-warrior endpoint"),
         (mac, "Proxmox HTTPS", "tcp", [8006], "Proxmox VE web administration"),
         (mac, "SSH", "tcp", [22], "Key-only administration"),
         (mac, "Node exporter", "tcp", [9100], "SOC metrics scrape"),
@@ -842,7 +944,6 @@ def seed():
         (vms["soc"], "Grafana HTTPS", "tcp", [3000], "SOC dashboards"),
         (vms["soc"], "Loki mTLS", "tcp", [3100], "Fleet log ingestion and queries"),
         (vms["soc"], "Prometheus mTLS", "tcp", [9090], "Metrics queries and remote write"),
-        (vms["soc"], "pfSense syslog", "udp", [5514], "pfSense remote syslog ingest"),
         (vms["identity"], "SSH", "tcp", [22], "Key-only administration"),
         (vms["identity"], "Authentik HTTPS", "tcp", [443], "Identity provider"),
         (vms["identity"], "Authentik metrics", "tcp", [9300], "SOC-only metrics scrape"),

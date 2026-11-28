@@ -40,7 +40,7 @@
       "Sieve: https://sieve.guildedthorn.arpa/"
       "Read the generated one-time administrator password with:"
       "  ssh root@172.16.25.56 sieve-admin-password"
-      "Add a pfSense host override for sieve.guildedthorn.arpa -> 172.16.25.56."
+      "Add a firewall host override for sieve.guildedthorn.arpa -> 172.16.25.56."
     ];
   };
 }

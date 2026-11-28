@@ -6,7 +6,7 @@
 
     # System-wide DNS
     nameservers = [
-      "172.16.25.1" # pfSense — resolves .arpa LAN names
+      "172.16.25.1" # firewall — resolves .arpa LAN names
       "1.1.1.1"
     ];
 

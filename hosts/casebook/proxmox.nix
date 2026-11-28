@@ -36,7 +36,7 @@
       "Casebook: https://casebook.guildedthorn.arpa/"
       "Read the generated one-time administrator password with:"
       "  ssh root@172.16.25.59 casebook-admin-password"
-      "Add a pfSense host override for casebook.guildedthorn.arpa -> 172.16.25.59."
+      "Add a firewall host override for casebook.guildedthorn.arpa -> 172.16.25.59."
     ];
   };
 }

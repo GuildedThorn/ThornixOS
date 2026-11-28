@@ -27,7 +27,7 @@
     # TLS, so there is intentionally no httpCheck/tftpCheck to probe.
     readyLines = [
       "ThornBot connects outbound to Discord; there is no web admin interface."
-      "Add a pfSense host override for thornbot.guildedthorn.arpa -> 172.16.25.68."
+      "Add a firewall host override for thornbot.guildedthorn.arpa -> 172.16.25.68."
       "Secrets live in sops hosts/thornbot/secrets.yaml (TOKEN, Lavalink/RabbitMQ credentials)."
       "GuestBookService consumes guestbook_messages off the local 127.0.0.1 RabbitMQ."
     ];

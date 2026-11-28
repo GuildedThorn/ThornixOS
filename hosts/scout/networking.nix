@@ -5,7 +5,7 @@
     enableIPv6 = false;
 
     # No static DNS pin: this laptop roams. NetworkManager uses each
-    # network's DHCP resolver — pfSense at home (which serves the .arpa
+    # network's DHCP resolver — the home firewall (which serves the .arpa
     # names), whatever the local network provides elsewhere.
 
     # Keep SSH closed while roaming; only the fixed home workstation can enter.

@@ -69,8 +69,8 @@ in
   services.vnstat.enable = true;
   thorn.audit.execScope = "all";
 
-  # WAN preserves pfSense's IDS placement; OPT1 adds visibility into
-  # routed server traffic. This remains alert-only, not inline IPS.
+  # WAN covers the untrusted edge; OPT1 adds visibility into routed
+  # server traffic. This remains alert-only, not inline IPS.
   thorn.suricata.interfaces = [
     "wan"
     "opt1"

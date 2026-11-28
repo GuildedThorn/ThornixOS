@@ -33,7 +33,7 @@
     ];
     readyLines = [
       "Herald: https://herald.guildedthorn.arpa/"
-      "Add a pfSense host override for herald.guildedthorn.arpa -> 172.16.25.63."
+      "Add a firewall host override for herald.guildedthorn.arpa -> 172.16.25.63."
       "Run 'herald-initial-password' as root, log in as thorn, and change the generated password."
       "SMTP-to-topic: send to ntfy-TOPIC+TOKEN@herald.guildedthorn.arpa through 172.16.25.63:25."
     ];

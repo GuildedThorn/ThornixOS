@@ -360,7 +360,7 @@ in
           subnet = "172.16.25.0/24";
           interface = "opt1";
           # Fleet services occupy .25-.64. Keep dynamic clients in a bounded,
-          # currently unassigned range and import pfSense's leases at cutover.
+          # currently unassigned range and preserve imported DHCP leases.
           pools = [ { pool = "172.16.25.100 - 172.16.25.199"; } ];
           next-server = "172.16.25.53";
           option-data = [
@@ -434,7 +434,6 @@ in
       local-data = fleetDnsRecords ++ [
         ''"firewall.guildedthorn.arpa. A 172.16.25.1"''
         ''"mitm.dns-cluster.guildedthorn.arpa. A 172.16.25.2"''
-        ''"pfsense.guildedthorn.arpa. A 172.16.25.1"''
         ''"resolver.dns-cluster.guildedthorn.arpa. A 172.16.25.66"''
         ''"resolver2.guildedthorn.arpa. A 172.16.25.2"''
         ''"hashtopolis.guildedthorn.arpa. A 172.16.25.2"''
@@ -446,7 +445,6 @@ in
         ''"_dns.resolver.arpa. 3600 IN SVCB 1 resolver.guildedthorn.arpa. alpn=h2 dohpath=/dns-query{?dns}"''
         ''"_dns.resolver.arpa. 3600 IN SVCB 2 resolver2.guildedthorn.arpa. alpn=h2 dohpath=/dns-query{?dns}"''
         ''"firewall.guildedthorn.arpa. A 192.168.1.1"''
-        ''"pfsense.guildedthorn.arpa. A 192.168.1.1"''
         ''"truenas.guildedthorn.arpa. A 172.16.25.4"''
         ''"forgejo.guildedthorn.arpa. A 172.16.25.4"''
         ''"jellyfin.guildedthorn.arpa. A 172.16.25.4"''

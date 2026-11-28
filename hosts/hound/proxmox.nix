@@ -31,7 +31,7 @@
       "Hound: https://hound.guildedthorn.arpa/"
       "Read the generated one-time administrator password with:"
       "  ssh root@172.16.25.57 hound-admin-password"
-      "Add a pfSense host override for hound.guildedthorn.arpa -> 172.16.25.57."
+      "Add a firewall host override for hound.guildedthorn.arpa -> 172.16.25.57."
     ];
   };
 }

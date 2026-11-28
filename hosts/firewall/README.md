@@ -1,10 +1,14 @@
-# Firewall Cutover
+# Firewall
 
-`disko.nix` destroys the pfSense system disk. Before installation, export the
-current Kea leases and recover the SSH host-key backup on an administrator
-workstation that has the YubiKey-backed PGP identity. The backup's age
-recipient is derived from the key being recovered, so the installer cannot
-bootstrap the decryption itself.
+The edge firewall is a NixOS host at `172.16.25.1` running on the Netgate
+XG-2758 hardware. `disko.nix` owns and reprovisions that system disk.
+
+## Bootstrap
+
+Before a reinstall, recover the SSH host key on an administrator workstation
+that has the YubiKey-backed PGP identity. The backup's age recipient is
+derived from the key being recovered, so the installer cannot bootstrap the
+decryption itself.
 
 ```sh
 umask 077
@@ -19,9 +23,8 @@ test "$actual" = "$expected"
 ```
 
 Keep that shell open so the trap retains and eventually shreds the temporary
-key. Shut down pfSense, boot the installer, and confirm the
-`firewall-installer` prompt over serial before transferring anything to
-`192.168.1.1`:
+key. Boot the installer and confirm the `firewall-installer` prompt over
+serial before transferring anything to `192.168.1.1`:
 
 ```sh
 scp "$key_file" root@192.168.1.1:/root/firewall-host-key
@@ -36,9 +39,10 @@ ssh-keygen -y -f /mnt/etc/ssh/ssh_host_ed25519_key \
   > /mnt/etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Immediately before shutting pfSense down, stop its DHCP service and copy
-`/var/db/kea/dhcp4.leases`. Its `subnet_id` column must contain only `1` and
-`2`, matching `networking.nix`:
+If this is a rebuild of an existing firewall, stop DHCP immediately before
+shutting it down and copy `/var/lib/kea/dhcp4.leases` (or the exported Kea
+lease CSV). Its `subnet_id` column must contain only `1` and `2`, matching
+`networking.nix`:
 
 ```sh
 awk -F, 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "subnet_id") n = i; next } { print $n }' \
@@ -46,8 +50,8 @@ awk -F, 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "subnet_id") n = i; next 
 ```
 
 After `nixos-install` creates target users, install leases with Kea's target
-UID/GID before first boot. This preserves clients retaining pfSense leases and
-keeps Kea's memfile writable:
+UID/GID before first boot so clients keep their addresses and Kea's memfile
+stays writable:
 
 ```sh
 kea_uid=$(awk -F: '$1 == "kea" { print $3 }' /mnt/etc/passwd)
@@ -57,8 +61,8 @@ install -Dm600 -o "$kea_uid" -g "$kea_gid" dhcp4.leases \
   /mnt/var/lib/kea/dhcp4.leases
 ```
 
-Public port forwards remain disabled. Retired pfSense declarations are noted
-in `networking.nix`; validate every target before restoring any DNAT.
+Public port forwards remain disabled. `networking.nat.forwardPorts` must stay
+empty unless a DNAT target has been separately reviewed.
 
 ## Zone policy
 
@@ -71,9 +75,7 @@ trusted interface: every peer receives DNS, while only Scout receives the
 documented administrative paths.
 
 NixOS automatically accepts traffic carrying conntrack's DNAT status before
-the custom zone rules. Keep `networking.nat.forwardPorts` empty unless a public
-forward has been separately reviewed; any future DNAT must be treated as an
-explicit exception to this zone policy.
+the custom zone rules. Keep all NAT exceptions explicit.
 
 The LAN administrator rules match the fixed NixOS workstation and Scout's home
 Wi-Fi IP/MAC pairs as defense in depth, not as cryptographic host identity.

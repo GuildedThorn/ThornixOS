@@ -1,7 +1,7 @@
 {
   "uid": "fleet-capacity",
   "title": "Fleet Capacity & Performance",
-  "description": "Capacity, saturation, storage I/O, network quality, and clock health for the always-on fleet and pfSense.",
+  "description": "Capacity, saturation, storage I/O, network quality, and clock health for the always-on fleet.",
   "tags": ["fleet", "infra", "capacity", "performance"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -70,7 +70,7 @@
       "id": 3,
       "type": "bargauge",
       "title": "Memory used",
-      "description": "Uses MemAvailable on Linux and an equivalent free+inactive+cache+buffer estimate on pfSense.",
+      "description": "Uses MemAvailable; all fleet hosts report Linux node_exporter metrics.",
       "gridPos": { "x": 16, "y": 1, "w": 8, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [

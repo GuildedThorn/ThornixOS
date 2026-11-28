@@ -35,7 +35,7 @@
       "Oracle: https://oracle.guildedthorn.arpa/"
       "Read the generated administrator credential with:"
       "  ssh root@172.16.25.60 oracle-admin-password"
-      "Add a pfSense host override for oracle.guildedthorn.arpa -> 172.16.25.60."
+      "Add a firewall host override for oracle.guildedthorn.arpa -> 172.16.25.60."
     ];
   };
 }

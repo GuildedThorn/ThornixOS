@@ -316,6 +316,8 @@ class RelayPureFunctionTests(unittest.TestCase):
         )
         self.assertEqual(summary["summary"]["status"], "critical")
         self.assertEqual(summary["security"]["suricata_alerts"], 3)
+        self.assertEqual(summary["security"]["firewall_high_alerts"], 3)
+        self.assertNotIn("pfsense_high_alerts", summary["security"])
         self.assertEqual(summary["fleet"]["disk_attention"][0]["host"], "proxmox")
         self.assertEqual(summary["services"]["healthy"], 1)
         self.assertEqual(summary["services"]["catalog"][0]["id"], "proxmox")

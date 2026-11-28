@@ -128,7 +128,7 @@ in
       enable = true;
       knownHosts = {
         "172.16.25.1" = {
-          title = "pfSense";
+          title = "Firewall";
           role = "firewall";
         };
         "172.16.25.4" = {

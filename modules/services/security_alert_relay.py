@@ -1542,10 +1542,10 @@ def build_ops_summary(
             "suricata",
             f'sum(count_over_time({{job="suricata"}} |= "alert" [{window}]))',
         ),
-        "pfsense_high_alerts": (
-            "pfsense-suricata",
-            f'sum(count_over_time({{job="syslog",pfsense_log="suricata"}} '
-            f'|~ "Priority: [12]" [{window}]))',
+        "firewall_high_alerts": (
+            "firewall-suricata",
+            f'sum(count_over_time({{job="suricata",host="firewall"}} '
+            f'| json | alert_severity <= 2 [{window}]))',
         ),
         "ssh_failures": (
             "ssh-failures",
