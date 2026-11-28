@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import dataclasses
 import datetime as dt
 import hashlib
@@ -1001,7 +1002,7 @@ class LokiClient:
             method="GET",
             headers={"User-Agent": "ThornixOS-security-relay/1"},
         )
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=60) as response:
             body = response.read(MAX_OPS_QUERY_RESPONSE_BYTES + 1)
         if len(body) > MAX_OPS_QUERY_RESPONSE_BYTES:
             raise DeliveryError("Loki operations response exceeded its byte limit")
@@ -1534,39 +1535,50 @@ def build_ops_summary(
     fetch_failures = positive_hosts(prom("fetch-failed", "comin_last_fetch_failed"))
     reboot_pending = positive_hosts(prom("reboot-pending", "comin_need_to_reboot"))
 
-    security = {
-        "window": window,
-        "suricata_alerts": loki_count(
+    # Each Loki scan takes several seconds; run the fixed set concurrently so
+    # the operator summary stays responsive without dropping any signal.
+    loki_queries = {
+        "suricata_alerts": (
             "suricata",
-            f'sum(count_over_time({{job="suricata"}} | json '
-            f'| event_type = "alert" [{window}]))',
+            f'sum(count_over_time({{job="suricata"}} |= "alert" [{window}]))',
         ),
-        "pfsense_high_alerts": loki_count(
+        "pfsense_high_alerts": (
             "pfsense-suricata",
             f'sum(count_over_time({{job="syslog",pfsense_log="suricata"}} '
             f'|~ "Priority: [12]" [{window}]))',
         ),
-        "ssh_failures": loki_count(
+        "ssh_failures": (
             "ssh-failures",
             f'sum(count_over_time({{job="systemd-journal",unit="sshd.service"}} '
             f'|~ "Failed password|Invalid user" [{window}]))',
         ),
-        "opencanary_interactions": loki_count(
+        "opencanary_interactions": (
             "opencanary",
             f'sum(count_over_time({{job="systemd-journal",host="lure",'
             f'unit!~"loki.service|grafana.service"}} | json | src_host != "" '
             f'[{window}]))',
         ),
-        "crowdsec_scenarios": loki_count(
+        "crowdsec_scenarios": (
             "crowdsec",
-            f'sum(count_over_time({{unit="crowdsec.service"}} '
-            f'|~ "performed" [{window}]))',
+            f'sum(count_over_time({{unit="crowdsec.service"}} |= "performed" '
+            f'[{window}]))',
         ),
-        "zeek_notices": loki_count(
+        "zeek_notices": (
             "zeek-notices",
             f'sum(count_over_time({{job="zeek",zeek_log="notice"}} [{window}]))',
         ),
     }
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=len(loki_queries)
+    ) as pool:
+        pending = {
+            name: pool.submit(loki_count, query_name, expression)
+            for name, (query_name, expression) in loki_queries.items()
+        }
+        security = {
+            "window": window,
+            **{name: future.result() for name, future in pending.items()},
+        }
 
     critical_actions: list[str] = []
     warning_actions: list[str] = []
