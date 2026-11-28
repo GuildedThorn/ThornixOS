@@ -3,6 +3,7 @@ import hmac
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -382,6 +383,46 @@ class RelayPureFunctionTests(unittest.TestCase):
         self.assertIn("Sapphire Sleet", hits[0]["excerpt"])
         self.assertLessEqual(len(hits[0]["excerpt"]), 602)
         self.assertNotIn("must-not-leak", json.dumps(hits))
+
+
+class TheHiveClientTests(unittest.TestCase):
+    def make_client(self, error):
+        def post(_url, _payload):
+            raise error
+
+        with mock.patch.object(relay, "JsonClient") as json_client:
+            json_client.return_value.post.side_effect = post
+            return relay.TheHiveClient(
+                "https://casebook.guildedthorn.arpa",
+                Path("/tmp/thehive-token"),
+                Path("/tmp/ca.pem"),
+            )
+
+    @staticmethod
+    def http_error(message):
+        error = urllib.error.HTTPError(
+            "https://casebook.guildedthorn.arpa/api/v1/alert",
+            400,
+            "Bad Request",
+            {},
+            None,
+        )
+        error.parsed_body = {"message": message, "type": "createerror"}
+        return error
+
+    def test_existing_alert_is_treated_as_duplicate(self):
+        client = self.make_client(
+            self.http_error(
+                "alert thornix-siem:grafana:grafana:20cac544ac621b0d "
+                "already exists in organisation thorncloud"
+            )
+        )
+        self.assertEqual(client.create_alert({"sourceRef": "grafana:x"}), ("duplicate", ""))
+
+    def test_unrelated_bad_request_still_fails_delivery(self):
+        client = self.make_client(self.http_error("invalid observable data"))
+        with self.assertRaises(relay.DeliveryError):
+            client.create_alert({"sourceRef": "grafana:x"})
 
 
 if __name__ == "__main__":

@@ -1747,6 +1747,11 @@ class TheHiveClient:
             if error.code in {HTTPStatus.CONFLICT, HTTPStatus.BAD_REQUEST} and (
                 "duplicate" in message
                 or ("sourceref" in message and "exist" in message)
+                # TheHive reports an existing alert as "alert <sourceRef>
+                # already exists in organisation <org>" rather than using the
+                # word duplicate. Treat it as a duplicate so a state loss does
+                # not turn into an endless retry loop.
+                or ("alert" in message and "already exists" in message)
             ):
                 return "duplicate", ""
             raise DeliveryError(
