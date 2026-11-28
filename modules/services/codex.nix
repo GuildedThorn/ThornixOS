@@ -255,7 +255,14 @@
           "/var/backup/postgresql"
           credentialsDirectory
         ];
-        restorePaths = [ minifluxCredentials ];
+        quiesceServices = [
+          "miniflux.service"
+          "searx.service"
+        ];
+        restorePaths = [
+          minifluxCredentials
+          searxEnvironment
+        ];
         postgresDumps.miniflux = "/var/backup/postgresql/miniflux.sql.zstd";
       };
 

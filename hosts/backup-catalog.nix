@@ -58,7 +58,7 @@ in
     host = "casebook";
     services = [ "thehive" ];
   })
-  (unprotected {
+  (managed {
     id = "codex-state";
     host = "codex";
     services = [
@@ -123,12 +123,12 @@ in
     host = "sieve";
     services = [ "greenbone" ];
   })
-  (unprotected {
+  (managed {
     id = "vault-state";
     host = "vault";
     services = [ "vaultwarden" ];
   })
-  (unprotected {
+  (managed {
     id = "resolver-state";
     host = "resolver";
     services = [ "technitium" ];
@@ -148,19 +148,15 @@ in
       "prometheus"
     ];
   })
-  {
-    id = "truenas-app-state";
-    host = "truenas";
-    metricHost = "truenas";
-    metricDataset = "truenas";
+  # The TrueNAS apps moved to granite. SeaweedFS volume data holds the fleet's
+  # restic repositories, so the snapshot excludes volume-data and protects the
+  # app state/metadata rather than copying the backup target into itself.
+  (managed {
+    id = "granite-app-state";
+    host = "granite";
     services = [
       "jellyfin"
       "seaweedfs"
     ];
-    protection = "external-unverified";
-    backupTimer = null;
-    restoreTimer = null;
-    maxAgeHours = 36;
-    restoreMaxAgeHours = 192;
-  }
+  })
 ]

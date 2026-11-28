@@ -26,6 +26,7 @@ in
       ../../hosts/granite/nixos-docs
       ../../hosts/granite/nix-cache
       ../../hosts/granite/secrets.nix
+      ../../hosts/granite/backup.nix
       config.nixos.modules.services-thorncloud-acme
       config.nixos.modules.hardware-nixos
 

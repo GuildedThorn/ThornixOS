@@ -1,6 +1,13 @@
-{ config, inputs, ... }:
+{
+  config,
+  inputs,
+  lib,
+  ...
+}:
 let
   adminSshKeys = import ../../hosts/resolver/admin-ssh-keys.nix;
+  backupReady = builtins.pathExists "${inputs.self}/hosts/resolver/backup-secrets.yaml";
+  technitiumState = "/var/lib/private/technitium-dns-server";
 in
 {
   flake.nixosConfigurations.resolver = inputs.nixpkgs.lib.nixosSystem {
@@ -58,6 +65,26 @@ in
         };
 
         users.users.root.openssh.authorizedKeys.keys = adminSshKeys;
+      }
+
+      {
+        thorn.backup = lib.mkIf backupReady {
+          enable = true;
+          schedule = "*-*-* 03:55:00";
+          paths = [
+            technitiumState
+            "/root/technitium-admin-password"
+          ];
+          exclude = [
+            "${technitiumState}/cache.bin"
+            "${technitiumState}/stats"
+          ];
+          quiesceServices = [ "technitium-dns-server.service" ];
+          restorePaths = [
+            "${technitiumState}/zones/guildedthorn.arpa.zone"
+            "/root/technitium-admin-password"
+          ];
+        };
       }
     ];
   };

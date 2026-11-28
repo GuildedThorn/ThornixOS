@@ -22,6 +22,8 @@ keys:
   - &host_herald age1alkat333udvy0mw0ef07fhyyzcxk8kpqud7kmwkcw7jdf6yewdeqz0rrvc
   - &host_courier age1znu04a67p362wzxgguu83d89n4mvh5tf2fc4kywm5x6xf4pzyp7sgf9yrp
   - &host_loom age1az503gz828gjmk5zrmx2z9nxe86v44karethcfz8afyum3fvdv9q5u0ntv
+  - &host_codex age1dc2y0yn58dnnp7s0mfnqllg3neqkuzaj7qyzn09s8amf0ztjd3msaas9hn
+  - &host_resolver age1xmuu6ykzee26hkqftfr4jf2ez3k085ygvea6jrj2ldpdn555vvfqmfymrv
   - &host_mitm age1k3pmw077qagpeqwnlsftj365nkdjqcdtcr5ux2rxxku0wx3xgvgs0ynfts
   - &host_firewall age107ct049vtdxkcyqd50dvkkz94juz0gclxmhsvhdehtllz8m5tpwqxj8k57
   - &host_granite age14vzju8wvvvscezx52wf9dvakh0jka6ad9h6h9tkve5t7j98xsujqcpuusx
@@ -113,6 +115,9 @@ creation_rules:
   - path_regex: hosts/granite/nix-cache\.secrets\.ya?ml$
     pgp: *admin_jamie
     age: *host_granite
+  - path_regex: hosts/granite/backup-secrets\.ya?ml$
+    pgp: *admin_jamie
+    age: *host_granite
   - path_regex: hosts/anvil/backup-secrets\.ya?ml$
     pgp: *admin_jamie
     age: *host_anvil
@@ -122,6 +127,9 @@ creation_rules:
   - path_regex: hosts/casebook/backup-secrets\.ya?ml$
     pgp: *admin_jamie
     age: *host_casebook
+  - path_regex: hosts/codex/backup-secrets\.ya?ml$
+    pgp: *admin_jamie
+    age: *host_codex
   - path_regex: hosts/courier/backup-secrets\.ya?ml$
     pgp: *admin_jamie
     age: *host_courier
@@ -149,6 +157,9 @@ creation_rules:
   - path_regex: hosts/oracle/backup-secrets\.ya?ml$
     pgp: *admin_jamie
     age: *host_oracle
+  - path_regex: hosts/resolver/backup-secrets\.ya?ml$
+    pgp: *admin_jamie
+    age: *host_resolver
   - path_regex: hosts/sieve/backup-secrets\.ya?ml$
     pgp: *admin_jamie
     age: *host_sieve

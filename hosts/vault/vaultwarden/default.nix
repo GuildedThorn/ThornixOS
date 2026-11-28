@@ -157,7 +157,10 @@ in
     schedule = "*-*-* 03:50:00";
     paths = [ stateDirectory ];
     quiesceServices = [ "vaultwarden.service" ];
-    restorePaths = [ "${stateDirectory}/db.sqlite3" ];
+    restorePaths = [
+      "${stateDirectory}/db.sqlite3"
+      adminEnvironmentPath
+    ];
     restoreValidationCommand = ''
       ${pkgs.sqlite}/bin/sqlite3 \
         "$RESTORE_ROOT${stateDirectory}/db.sqlite3" \
