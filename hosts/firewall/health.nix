@@ -19,7 +19,7 @@
       ReadWritePaths = [ "/var/lib/node-exporter-textfiles" ];
     };
     path = with pkgs; [
-      bind
+      bind.dnsutils
       coreutils
       gawk
       gnugrep
