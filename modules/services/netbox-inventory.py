@@ -144,16 +144,17 @@ def set_primary_ip(parent, ip):
 
 def ensure_service(parent, name, protocol, ports, description=""):
     content_type = ContentType.objects.get_for_model(parent)
-    ports = sorted(set(ports))
+    # NetBox 4.7 replaced Service.protocol/ports with a single port_mappings
+    # array of "protocol/port" strings.
+    port_mappings = sorted({f"{protocol}/{port}" for port in ports})
     return ensure(
         Service,
         {
             "parent_object_type": content_type,
             "parent_object_id": parent.pk,
             "name": name,
-            "protocol": protocol,
         },
-        {"ports": ports, "description": description},
+        {"port_mappings": port_mappings, "description": description},
     )
 
 
@@ -1040,8 +1041,8 @@ def seed():
         f"{STATS['filled']} empty fields/relations filled."
     )
     print(
-        "No records were deleted. Unknown switch ports and the undocumented "
-        "WAN prefix were intentionally left unset."
+        "Only explicitly retired pfSense services were deleted. Unknown switch "
+        "ports and the undocumented WAN prefix were intentionally left unset."
     )
 
 
