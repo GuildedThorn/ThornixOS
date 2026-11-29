@@ -169,6 +169,16 @@ let
     printf 'nix-cache-populate: %s copied, %s already cached, %s failed\n' \
       "$copied" "$cached" "$failed"
 
+    # Realizing Cachix closures above lands in the host store, which shares
+    # granite's root filesystem and has no other collector. Without this the
+    # weekly refresh eventually fills / and breaks unrelated services.
+    host_usage=$(du -sb /nix/store | awk '{print $1}')
+    if [ "$host_usage" -gt 64424509440 ]; then
+      printf 'nix-cache-populate: host store is %.1f GiB; collecting\n' \
+        "$(awk -v b="$host_usage" 'BEGIN {print b / 1024 / 1024 / 1024}')"
+      $nixStore --gc --max-freed 21474836480
+    fi
+
     # Cap the dedicated store at roughly 180 GiB. The per-host symlinks above
     # are GC roots, so this drops only superseded generations.
     usage=$(du -sb "$storeRoot" | awk '{print $1}')
@@ -251,7 +261,7 @@ in
     serviceConfig = {
       Type = "oneshot";
       ExecStart = populate;
-      TimeoutStartSec = "1h";
+      TimeoutStartSec = "2h";
     };
   };
 
