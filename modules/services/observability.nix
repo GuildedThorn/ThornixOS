@@ -124,8 +124,29 @@
               }
             }
 
+            // auditd puts a record type at the start of every line and a rule
+            // key on SYSCALL records as key="...". Promote both to index
+            // labels so SOC dashboards select only audit streams instead of
+            // regex-scanning the entire journal on every panel refresh.
+            // Both values come from fixed sets (record types and the rules in
+            // audit.nix), so stream cardinality stays bounded.
+            loki.process "journal_audit" {
+              forward_to = [loki.write.soc.receiver]
+
+              stage.regex {
+                expression = "^(?P<audit_record>SYSCALL|EXECVE|PATH|USER_[A-Z_]+|CRED_[A-Z_]+)(?: .*key=\"(?P<audit_key>[^\"]+)\")?"
+              }
+
+              stage.labels {
+                values = {
+                  audit_record = "",
+                  audit_key    = "",
+                }
+              }
+            }
+
             loki.source.journal "journal" {
-              forward_to    = [loki.write.soc.receiver]
+              forward_to    = [loki.process.journal_audit.receiver]
               relabel_rules = loki.relabel.journal.rules
               labels        = { job = "systemd-journal" }
               max_age       = "24h"

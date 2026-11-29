@@ -4,7 +4,7 @@
   "tags": ["siem", "security", "endpoint"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "refresh": "30s",
+  "refresh": "5m",
   "time": { "from": "now-6h", "to": "now" },
   "templating": {
     "list": [
@@ -13,7 +13,7 @@
         "type": "interval",
         "label": "Tile window",
         "query": "1h,6h,12h,24h",
-        "current": { "text": "24h", "value": "24h" },
+        "current": { "text": "6h", "value": "6h" },
         "auto": false
       }
     ]
@@ -34,7 +34,7 @@
       "gridPos": { "x": 0, "y": 1, "w": 6, "h": 4 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\"} |~ \"key=.?exec\" [$range]))", "instant": true }
+        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\", audit_key=\"exec\"} [$range]))", "instant": true }
       ],
       "fieldConfig": {
         "defaults": {
@@ -54,7 +54,7 @@
       "gridPos": { "x": 6, "y": 1, "w": 6, "h": 4 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "count(sum by (host) (count_over_time({job=\"systemd-journal\"} |~ \"key=.?exec\" [$range])))", "instant": true }
+        { "refId": "A", "expr": "count(sum by (host) (count_over_time({job=\"systemd-journal\", audit_key=\"exec\"} [$range])))", "instant": true }
       ],
       "fieldConfig": {
         "defaults": {
@@ -79,7 +79,7 @@
       "gridPos": { "x": 12, "y": 1, "w": 6, "h": 4 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\"} |~ \"key=.?priv-exec\" [$range]))", "instant": true }
+        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\", audit_key=\"priv-exec\"} [$range]))", "instant": true }
       ],
       "fieldConfig": {
         "defaults": {
@@ -99,7 +99,7 @@
       "gridPos": { "x": 18, "y": 1, "w": 6, "h": 4 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\"} |~ \"key=.?(identity|privilege)\" [$range]))", "instant": true }
+        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\", audit_key=~\"identity|privilege\"} [$range]))", "instant": true }
       ],
       "fieldConfig": {
         "defaults": {
@@ -129,7 +129,7 @@
       "gridPos": { "x": 0, "y": 6, "w": 12, "h": 8 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\"} |~ \"key=.?exec\" [$__auto]))", "queryType": "range", "legendFormat": "{{host}}" }
+        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\", audit_key=\"exec\"} [$__auto]))", "queryType": "range", "legendFormat": "{{host}}" }
       ],
       "fieldConfig": {
         "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 12, "showPoints": "never", "gradientMode": "opacity" }, "unit": "short", "min": 0 },
@@ -144,7 +144,7 @@
       "gridPos": { "x": 12, "y": 6, "w": 12, "h": 8 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\"} |~ \"key=.?priv-exec\" [$__auto]))", "queryType": "range", "legendFormat": "{{host}}" }
+        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\", audit_key=\"priv-exec\"} [$__auto]))", "queryType": "range", "legendFormat": "{{host}}" }
       ],
       "fieldConfig": {
         "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 12, "showPoints": "never", "gradientMode": "opacity" }, "unit": "short", "min": 0 },
@@ -163,11 +163,11 @@
       "id": 7,
       "type": "logs",
       "title": "Process execution (command lines)",
-      "description": "Matches EXECVE records, not the key=exec SYSCALL records the tiles count. auditd splits one execution across two lines: SYSCALL carries the key and the uid/auid context, EXECVE carries the actual argv. Filtering this panel by key would therefore return the metadata and hide the command, which is the one thing you want to read here.",
+      "description": "Matches EXECVE records, not the key=exec SYSCALL records the tiles count. auditd splits one execution across two lines: SYSCALL carries the key and the uid/auid context, EXECVE carries the actual argv. Selecting on audit_record avoids the key filter that would hide the command.",
       "gridPos": { "x": 0, "y": 15, "w": 12, "h": 9 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "{job=\"systemd-journal\", unit!~\"loki.service|grafana.service\"} |= \"EXECVE\"", "queryType": "range" }
+        { "refId": "A", "expr": "{job=\"systemd-journal\", audit_record=\"EXECVE\"}", "queryType": "range" }
       ],
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" }
     },
@@ -178,7 +178,7 @@
       "gridPos": { "x": 12, "y": 15, "w": 12, "h": 9 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "{job=\"systemd-journal\"} |~ \"key=.?(priv-exec|identity|privilege|modules|time-change)\"", "queryType": "range" }
+        { "refId": "A", "expr": "{job=\"systemd-journal\", audit_key=~\"priv-exec|identity|privilege|modules|time-change\"}", "queryType": "range" }
       ],
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" }
     }
