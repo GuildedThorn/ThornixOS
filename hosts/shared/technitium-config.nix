@@ -200,4 +200,104 @@ in
       fi
     '';
   };
+
+  # Technitium exposes lifetime and last-hour stats over its authenticated API
+  # but has no Prometheus endpoint. Only the primary cluster node exports them:
+  # node=cluster already returns the aggregate, so scraping both nodes would
+  # publish duplicate series. Top domains and clients are deliberately not
+  # exported as labels because they are unbounded.
+  systemd.services.technitium-metrics = lib.mkIf isPrimary {
+    description = "Export clustered Technitium DNS stats for node_exporter";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "technitium-dns-server.service" ];
+    requires = [ "technitium-dns-server.service" ];
+    unitConfig.ConditionPathExists = "/root/technitium-admin-password";
+    serviceConfig = {
+      Type = "oneshot";
+      PrivateTmp = true;
+      ProtectHome = "read-only";
+      ProtectSystem = "strict";
+      ReadWritePaths = [ "/var/lib/node-exporter-textfiles" ];
+    };
+    path = with pkgs; [
+      coreutils
+      curl
+      jq
+    ];
+    script = ''
+      set -o errexit -o nounset -o pipefail
+
+      api=http://127.0.0.1:5380/api
+      password=$(</root/technitium-admin-password)
+      token=$(
+        printf 'user=admin&pass=%s' "$password" \
+          | curl --fail --silent --show-error \
+              --header 'Content-Type: application/x-www-form-urlencoded' \
+              --data-binary @- \
+              "$api/user/login" \
+          | jq --exit-status --raw-output .token
+      )
+      [[ -n "$token" ]]
+
+      metrics=$(
+        curl --fail --silent --show-error \
+          --header "Authorization: Bearer $token" \
+          "$api/dashboard/metrics/json?node=cluster"
+      )
+      stats=$(
+        curl --fail --silent --show-error \
+          --header "Authorization: Bearer $token" \
+          "$api/dashboard/stats/get?type=LastHour&node=cluster"
+      )
+      server=$(jq --exit-status --raw-output .server <<<"$metrics")
+
+      output=/var/lib/node-exporter-textfiles/technitium.prom
+      temporary=$(mktemp "''${output}.tmp.XXXXXX")
+      trap 'rm -f "$temporary"' EXIT
+
+      jq --exit-status --null-input --raw-output \
+        --arg server "$server" \
+        --argjson metrics "$metrics" \
+        --argjson stats "$stats" \
+        '
+        def snake: gsub("(?<x>[A-Z])"; "_" + (.x | ascii_downcase));
+        "# HELP technitium_up The clustered Technitium API answered this scrape.\n" +
+        "# TYPE technitium_up gauge\n" +
+        "technitium_up 1\n" +
+        "# HELP technitium_server_info Technitium cluster identity.\n" +
+        "# TYPE technitium_server_info gauge\n" +
+        "technitium_server_info{server=\"" + $server + "\"} 1\n" +
+        ($metrics.response.lifetimeCounters | to_entries | map(
+          "# HELP technitium_lifetime_" + (.key | snake) + " Lifetime " + .key + ".\n" +
+          "# TYPE technitium_lifetime_" + (.key | snake) + " counter\n" +
+          "technitium_lifetime_" + (.key | snake) + " " + (.value | tostring) + "\n"
+        ) | join("")) +
+        ($stats.response.stats | to_entries | map(
+          "# HELP technitium_hour_" + (.key | snake) + " Last-hour " + .key + ".\n" +
+          "# TYPE technitium_hour_" + (.key | snake) + " gauge\n" +
+          "technitium_hour_" + (.key | snake) + " " + (.value | tostring) + "\n"
+        ) | join("")) +
+        ($stats.response.queryTypeChartData as $q |
+          "# HELP technitium_hour_query_type DNS query type counts for the last hour.\n" +
+          "# TYPE technitium_hour_query_type gauge\n" +
+          ($q.labels | to_entries | map(
+            "technitium_hour_query_type{type=\"" + .value + "\"} " +
+            ($q.datasets[0].data[.key] | tostring) + "\n"
+          ) | join("")))
+        ' > "$temporary"
+
+      chmod 0644 "$temporary"
+      mv -f "$temporary" "$output"
+      trap - EXIT
+    '';
+  };
+
+  systemd.timers.technitium-metrics = lib.mkIf isPrimary {
+    description = "Refresh Technitium DNS stats every minute";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*:0/1";
+      Persistent = false;
+    };
+  };
 }

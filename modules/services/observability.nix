@@ -124,13 +124,11 @@
               }
             }
 
-            // auditd puts a record type at the start of every line and a rule
-            // key on SYSCALL records as key="...". Promote both to index
-            // labels so SOC dashboards select only audit streams instead of
-            // regex-scanning the entire journal on every panel refresh.
-            // Both values come from fixed sets (record types and the rules in
-            // audit.nix), so stream cardinality stays bounded.
-            loki.process "journal_audit" {
+            // Promote fixed-cardinality fields from the journal into index
+            // labels so SOC dashboards select streams instead of regex-
+            // scanning the entire journal on every panel refresh. High-
+            // cardinality fields stay as structured metadata.
+            loki.process "journal_structured" {
               forward_to = [loki.write.soc.receiver]
 
               stage.regex {
@@ -143,10 +141,38 @@
                   audit_key    = "",
                 }
               }
+
+              // NixOS's nftables module logs refused packets, refused
+              // connections, reverse-path drops, and the lure's egress deny
+              // into the firewall's kernel journal. Keep only the bounded
+              // event and interface as index labels; addresses and ports go
+              // into structured metadata so top-talker panels stay queryable
+              // without creating a stream per host on the Internet.
+              stage.regex {
+                expression = "^(?P<fw_event>refused connection|refused packet|rpfilter drop|lure-egress-denied): IN=(?P<fw_in>\\S+) OUT=(?P<fw_out>\\S*).*SRC=(?P<fw_src>\\S+) DST=(?P<fw_dst>\\S+).*PROTO=(?P<fw_proto>\\S+) SPT=(?P<fw_spt>\\S+) DPT=(?P<fw_dpt>\\S+)"
+              }
+
+              stage.labels {
+                values = {
+                  fw_event = "",
+                  fw_in    = "",
+                }
+              }
+
+              stage.structured_metadata {
+                values = {
+                  fw_src   = "",
+                  fw_dst   = "",
+                  fw_out   = "",
+                  fw_proto = "",
+                  fw_spt   = "",
+                  fw_dpt   = "",
+                }
+              }
             }
 
             loki.source.journal "journal" {
-              forward_to    = [loki.process.journal_audit.receiver]
+              forward_to    = [loki.process.journal_structured.receiver]
               relabel_rules = loki.relabel.journal.rules
               labels        = { job = "systemd-journal" }
               max_age       = "24h"

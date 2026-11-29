@@ -260,6 +260,20 @@ in
                 summary = "SOC cannot scrape the firewall's Unbound or Kea exporter.";
               })
               (rule {
+                uid = "technitium-cluster-down";
+                title = "Technitium cluster export unavailable";
+                datasourceUid = "prometheus";
+                expr = "technitium_up";
+                evaluator = {
+                  type = "lt";
+                  params = [ 1 ];
+                };
+                for = "5m";
+                noDataState = "Alerting";
+                category = "network";
+                summary = "SOC cannot read clustered Technitium DNS stats from resolver.";
+              })
+              (rule {
                 uid = "firewall-watchdog-failed";
                 title = "Firewall active health check failed";
                 datasourceUid = "prometheus";

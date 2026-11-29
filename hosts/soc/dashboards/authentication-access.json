@@ -83,7 +83,7 @@
       "gridPos": { "x": 16, "y": 1, "w": 4, "h": 4 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\"} |~ \"key=.?priv-exec\" [$range]))", "instant": true }
+        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\",audit_key=\"priv-exec\"} [$range]))", "instant": true }
       ],
       "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
       "options": { "colorMode": "value", "graphMode": "area", "textMode": "value", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
@@ -96,7 +96,7 @@
       "gridPos": { "x": 20, "y": 1, "w": 4, "h": 4 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\"} |~ \"key=.?(identity|privilege|sshd-config|modules|time-change)\" [$range]))", "instant": true }
+        { "refId": "A", "expr": "sum(count_over_time({job=\"systemd-journal\",audit_key=~\"identity|privilege|sshd-config|modules|time-change\"} [$range]))", "instant": true }
       ],
       "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }, { "color": "red", "value": 10 }] } }, "overrides": [] },
       "options": { "colorMode": "background_solid", "graphMode": "area", "textMode": "value", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
@@ -173,7 +173,7 @@
       "gridPos": { "x": 0, "y": 23, "w": 12, "h": 8 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\"} |~ \"key=.?priv-exec\" [$__auto]))", "queryType": "range", "legendFormat": "{{host}}" }
+        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\",audit_key=\"priv-exec\"} [$__auto]))", "queryType": "range", "legendFormat": "{{host}}" }
       ],
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "lineWidth": 2, "fillOpacity": 10, "showPoints": "auto" } }, "overrides": [] },
       "options": { "legend": { "displayMode": "table", "placement": "bottom", "showLegend": true, "calcs": ["sum", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
@@ -185,9 +185,9 @@
       "gridPos": { "x": 12, "y": 23, "w": 12, "h": 8 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\"} |~ \"key=.?(identity|privilege)\" [$__auto]))", "queryType": "range", "legendFormat": "{{host}} identity/privilege" },
-        { "refId": "B", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\"} |~ \"key=.?sshd-config\" [$__auto]))", "queryType": "range", "legendFormat": "{{host}} sshd config" },
-        { "refId": "C", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\"} |~ \"key=.?(modules|time-change)\" [$__auto]))", "queryType": "range", "legendFormat": "{{host}} kernel/time" }
+        { "refId": "A", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\",audit_key=~\"identity|privilege\"} [$__auto]))", "queryType": "range", "legendFormat": "{{host}} identity/privilege" },
+        { "refId": "B", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\",audit_key=\"sshd-config\"} [$__auto]))", "queryType": "range", "legendFormat": "{{host}} sshd config" },
+        { "refId": "C", "expr": "sum by (host) (count_over_time({job=\"systemd-journal\",audit_key=~\"modules|time-change\"} [$__auto]))", "queryType": "range", "legendFormat": "{{host}} kernel/time" }
       ],
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "lineWidth": 2, "fillOpacity": 10, "showPoints": "auto" } }, "overrides": [] },
       "options": { "legend": { "displayMode": "table", "placement": "bottom", "showLegend": true, "calcs": ["sum", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
@@ -200,7 +200,8 @@
       "gridPos": { "x": 0, "y": 31, "w": 12, "h": 10 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "{job=\"systemd-journal\"} |~ \"key=.?priv-exec|sudo.*COMMAND=|COMMAND=\"", "queryType": "range" }
+        { "refId": "A", "expr": "{job=\"systemd-journal\",audit_key=\"priv-exec\"}", "queryType": "range" },
+        { "refId": "B", "expr": "{job=\"systemd-journal\"} |= \"sudo:\" |= \"COMMAND=\"", "queryType": "range" }
       ],
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" }
     },
@@ -211,7 +212,7 @@
       "gridPos": { "x": 12, "y": 31, "w": 12, "h": 10 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "{job=\"systemd-journal\"} |~ \"key=.?(identity|privilege|sshd-config|modules|time-change)\"", "queryType": "range" }
+        { "refId": "A", "expr": "{job=\"systemd-journal\",audit_key=~\"identity|privilege|sshd-config|modules|time-change\"}", "queryType": "range" }
       ],
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" }
     }
