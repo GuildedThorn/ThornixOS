@@ -78,6 +78,18 @@
                     { alert.tagged-packets = "yes"; }
                     { anomaly.enabled = "yes"; }
                     { ssh = { }; }
+                    # A bounded heartbeat proves the sensor is still reading
+                    # packets and shipping EVE events even on a quiet LAN.
+                    # Totals only, non-zero counters only: per-thread deltas
+                    # would multiply log volume without improving detection.
+                    {
+                      stats = {
+                        totals = true;
+                        threads = false;
+                        deltas = false;
+                        null-values = false;
+                      };
+                    }
                   ];
                 };
               }
@@ -164,16 +176,37 @@
         systemd.services.suricata-update.serviceConfig.ExecStartPost =
           "-+/run/current-system/sw/bin/systemctl kill --signal=SIGUSR2 suricata.service";
 
+        # Suricata reopens its EVE file on SIGHUP. Without rotation the
+        # firewall's eve.json grew without bound (observed 3.4 GB) and the
+        # local disk carried the whole IDS history; Loki remains the
+        # 90-day source of truth, so keep only a short recovery buffer.
+        services.logrotate.settings.suricata = {
+          files = "/var/log/suricata/*.json";
+          frequency = "daily";
+          rotate = 3;
+          compress = true;
+          delaycompress = true;
+          dateext = true;
+          missingok = true;
+          notifempty = true;
+          create = "0640 suricata suricata";
+          postrotate = "systemctl kill --signal=HUP suricata.service >/dev/null 2>&1 || true";
+        };
+
         # Ship EVE events to Loki. Alloy runs with DynamicUser; group
         # access is what lets it read Suricata's log directory.
         systemd.services.alloy.serviceConfig.SupplementaryGroups = [ "suricata" ];
         environment.etc."alloy/suricata.alloy".text = ''
-          loki.source.file "suricata" {
-            targets = [{
+          local.file_match "suricata" {
+            path_targets = [{
               "__path__" = "/var/log/suricata/eve.json",
               "job"      = "suricata",
               "host"     = "${config.networking.hostName}",
             }]
+          }
+
+          loki.source.file "suricata" {
+            targets    = local.file_match.suricata.targets
             forward_to = [loki.process.suricata.receiver]
           }
 

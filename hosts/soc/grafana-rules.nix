@@ -715,15 +715,20 @@ in
                 summary = "A loopback TCP or Unix-domain RPC listener appeared outside the persisted listener baseline.";
               })
               (rule {
+                # ET INFO severity-3 signatures (Discord lookups, .zip TLDs,
+                # and similar housekeeping) dominate raw EVE volume. Alert
+                # on severity 1 only, and keep the signature in the series
+                # identity so one finding is one alert instead of dozens of
+                # anonymous src/dest pairs.
                 uid = "siem-suricata-alert";
-                title = "Suricata IDS alert";
+                title = "Suricata high-severity IDS alert";
                 datasourceUid = "loki";
                 expr = ''
-                  topk(20, sum by (host, src_ip, dest_ip) (count_over_time(
+                  topk(20, sum by (host, alert_signature, src_ip, dest_ip) (count_over_time(
                     {job="suricata"}
                       | json
                       | event_type = "alert"
-                      | src_ip != "" [10m]
+                      | alert_severity = 1 [10m]
                   )))
                 '';
                 evaluator = {
@@ -733,7 +738,27 @@ in
                 for = "0s";
                 severity = "critical";
                 category = "security";
-                summary = "Suricata raised at least one IDS alert.";
+                summary = "Suricata raised a high-severity IDS alert; the signature and endpoints identify the finding.";
+              })
+              (rule {
+                # No alerts at all can mean a healthy quiet network or a
+                # dead sensor. EVE stats records are emitted periodically
+                # even when nothing is detected, so their absence tests the
+                # whole Suricata -> file -> Alloy -> Loki path per host.
+                uid = "siem-suricata-silent";
+                title = "Suricata IDS sensor is silent";
+                datasourceUid = "loki";
+                expr = "sum by (host) (count_over_time({job=\"suricata\"} | json | event_type = \"stats\" [20m]))";
+                evaluator = {
+                  type = "lt";
+                  params = [ 1 ];
+                };
+                for = "15m";
+                window = 1200;
+                noDataState = "Alerting";
+                severity = "critical";
+                category = "pipeline";
+                summary = "No Suricata stats heartbeat has reached Loki in 20 minutes from a sensor — IDS visibility is unavailable for that segment.";
               })
               (rule {
                 # stats.log is emitted every five minutes even when
@@ -885,25 +910,30 @@ in
                 summary = "Zeek observed an invalid, expired, not-yet-valid, or soon-expiring certificate from an OPT1 TLS service.";
               })
               (rule {
+                # Severity 1 is handled immediately by siem-suricata-alert;
+                # this rule covers medium-severity bursts only, so the two
+                # rules do not notify twice for the same event. A sustained
+                # count also filters one-off DNS TLD probes that are normal
+                # on this LAN.
                 uid = "siem-firewall-suricata";
-                title = "Firewall Suricata high-severity alert";
+                title = "Firewall Suricata medium-severity burst";
                 datasourceUid = "loki";
                 expr = ''
                   topk(20, sum by (alert_signature, src_ip, dest_ip) (count_over_time(
                     {job="suricata", host="firewall"}
                       | json
                       | event_type = "alert"
-                      | alert_severity <= 2 [10m]
+                      | alert_severity = 2 [10m]
                   )))
                 '';
                 evaluator = {
                   type = "gt";
-                  params = [ 0 ];
+                  params = [ 5 ];
                 };
-                for = "0s";
+                for = "5m";
                 severity = "critical";
                 category = "security";
-                summary = "The firewall's WAN Suricata sensor raised a high-severity alert.";
+                summary = "The firewall's WAN Suricata sensor is seeing a sustained medium-severity alert burst.";
               })
               (rule {
                 uid = "siem-firewall-telemetry-silent";
