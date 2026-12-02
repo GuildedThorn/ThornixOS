@@ -17,6 +17,13 @@ let
   systemJob = name: pkgs.lib.hydraJob configurations.${name}.config.system.build.toplevel;
   productionJobs = lib.genAttrs productionHosts systemJob;
   validationJobs = lib.genAttrs validationHosts systemJob;
+  # Boot contract for the headless platform. Hydra builds and *runs* this
+  # NixOS test, so a kernel/systemd/audit regression fails before comin can
+  # activate the promoted revision fleet-wide.
+  bootSmoke = import ../../tests/boot-smoke.nix {
+    inherit pkgs lib;
+    modules = config.nixos.modules;
+  };
   # A clean Git/GitHub flake exposes its exact source revision. Stamp that
   # revision into the aggregate's store name so the promoter can identify a
   # completed Hydra result without re-evaluating the entire fleet. Local dirty
@@ -40,6 +47,7 @@ in
     hydraJobs = {
       production = productionJobs;
       validation = validationJobs;
+      tests.boot-smoke = pkgs.lib.hydraJob bootSmoke;
     };
   };
 }
