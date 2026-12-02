@@ -38,6 +38,10 @@
     hardware.enableAllFirmware = lib.mkForce false;
     hardware.enableRedistributableFirmware = lib.mkForce false;
 
+    # The test disk is a plain ext4 filesystem, not a partitioned Proxmox
+    # disk. growpart cannot grow it and would show up as a failed unit.
+    boot.growPartition = lib.mkForce false;
+
     # eBPF auditors need a tracing-capable kernel and are not part of the
     # boot contract; leaving them enabled would turn test-host limitations
     # into false regressions.
@@ -47,7 +51,10 @@
   };
 
   testScript = ''
-    start_all()
+    # The default start_all() adds -no-reboot, so the reboot check below would
+    # power the VM off instead of restarting it. Start the single node with
+    # reboot support explicitly.
+    machine.start(allow_reboot=True)
 
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("sshd.service")
