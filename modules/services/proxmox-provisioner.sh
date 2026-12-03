@@ -29,7 +29,8 @@ EOF
     printf '\nAvailable profiles:\n'
     jq -r '
       to_entries[]
-      | "  \(.key) (VM \(.value.vmid), \(.value.address), \(.value.cores) vCPU, "
+      | "  \(.key) (VM \(.value.vmid), \(.value.address), \(.value.cpuType), "
+        + "\(.value.cores) vCPU, "
         + "\(.value.memoryMiB) MiB RAM, \(.value.diskGiB) GiB disk)"
     ' "$THORNIX_PROFILE_DATA"
   fi
@@ -78,6 +79,7 @@ vm_gateway=$(jq -r '.gateway' <<<"$profile_json")
 prefix_length=$(jq -r '.prefixLength' <<<"$profile_json")
 bridge=$(jq -r '.bridge' <<<"$profile_json")
 storage=$(jq -r '.storage' <<<"$profile_json")
+cpu_type=$(jq -r '.cpuType' <<<"$profile_json")
 cores=$(jq -r '.cores' <<<"$profile_json")
 memory_mib=$(jq -r '.memoryMiB' <<<"$profile_json")
 minimum_memory_mib=$(jq -r '.minimumMemoryMiB' <<<"$profile_json")
@@ -97,7 +99,7 @@ readiness_label=$(jq -r '.readiness.label' <<<"$profile_json")
 readiness_timeout_seconds=$(jq -r '.readiness.timeoutSeconds' <<<"$profile_json")
 admin_ssh_keys=$(jq -r '.adminSshKeys[]' <<<"$profile_json")
 
-readonly profile_json vmid vm_name vm_ip vm_gateway prefix_length bridge storage cores memory_mib minimum_memory_mib
+readonly profile_json vmid vm_name vm_ip vm_gateway prefix_length bridge storage cpu_type cores memory_mib minimum_memory_mib
 readonly disk_gib minimum_disk_gib maximum_disk_gib minimum_free_gib iso_volume iso_label
 readonly disk_serial bootstrap_iso_file_path installer_flake default_flake installer_profile display_name readiness_label
 readonly readiness_timeout_seconds
@@ -557,6 +559,10 @@ if root_run "$qm_command" config "$vmid" >/dev/null 2>&1; then
   case "$vm_description" in
   "$state_installed")
     assert_managed_vm "$state_installed"
+    observed_cpu=$(sed -n 's/^cpu: //p' <<<"$vm_config")
+    observed_cpu=${observed_cpu%%,*}
+    [[ $observed_cpu == "$cpu_type" ]] ||
+      warn "VM $vmid CPU is '$observed_cpu', not the declared '$cpu_type'; nested KVM may be unavailable until: qm shutdown $vmid && qm set $vmid --cpu $cpu_type && qm start $vmid"
     print_ready
     exit 0
     ;;
@@ -625,7 +631,7 @@ if ! $vm_exists; then
     --description "$state_installing" \
     --ostype l26 \
     --bios seabios \
-    --cpu x86-64-v2-AES \
+    --cpu "$cpu_type" \
     --sockets 1 \
     --cores "$cores" \
     --memory "$memory_mib" \

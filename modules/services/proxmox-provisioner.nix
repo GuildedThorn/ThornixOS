@@ -77,6 +77,10 @@
             ;
           bridge = profile.bridge or "vmbr0";
           storage = profile.storage or "local";
+          # Named models such as x86-64-v2-AES do not expose vmx/svm, so
+          # nested KVM is unavailable inside the guest. Profiles that run
+          # their own virtual machines opt into the host CPU model.
+          cpuType = profile.cpuType or "x86-64-v2-AES";
           gateway = profile.gateway or "172.16.25.1";
           prefixLength = profile.prefixLength or 24;
           nameservers =
@@ -127,6 +131,9 @@
         assert lib.assertMsg (
           builtins.length (lib.unique diskSerials) == builtins.length diskSerials
         ) "thornix-provision profiles must have unique disk serials";
+        assert lib.assertMsg (lib.all (
+          profile: builtins.match "[A-Za-z0-9._+-]+" profile.cpuType != null
+        ) profileList) "thornix-provision profile cpuType must be a plain Proxmox CPU model";
         normalizedProfiles;
 
       mkInstaller =

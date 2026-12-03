@@ -5,6 +5,13 @@
   diskSerial = "THORNIX_FORGE_113";
   adminSshKeys = import ./admin-ssh-keys.nix;
 
+  # Hydra's boot-smoke test boots QEMU inside this guest. Pass the host CPU
+  # model through so the guest can load kvm-intel and expose nested VMX;
+  # the default named model x86-64-v2-AES intentionally omits vmx.
+  # VM 113 predates this option, so after deploying run on mac:
+  #   qm shutdown 113 && qm set 113 --cpu host && qm start 113
+  cpuType = "host";
+
   resources = {
     cores = 8;
     memoryMiB = 16384;

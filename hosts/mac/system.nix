@@ -153,6 +153,13 @@ in
       ];
     };
     kernelModules = [ "kvm-intel" ];
+    # Forge runs Hydra's boot-smoke VM inside this hypervisor, so its guest
+    # must keep nested VMX. Current kernels default this on, but pin it
+    # explicitly so a vendor or kernel default change cannot silently turn
+    # accelerated tests back into timeouts.
+    extraModprobeConfig = ''
+      options kvm-intel nested=1
+    '';
     kernelParams = [
       "intel_iommu=on"
       "iommu=pt"

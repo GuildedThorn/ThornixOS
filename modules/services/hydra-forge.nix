@@ -244,7 +244,19 @@
 
           # Flake jobsets evaluate in restricted mode. Permit only the URI
           # families used by ThornixOS inputs; local paths remain forbidden.
+          #
+          # Forge is itself a Proxmox guest with nested VMX passed through
+          # (see hosts/forge/proxmox.nix). NixOS tests declare the kvm system
+          # feature, so load the guest KVM module and bind its device into
+          # the sandbox; without this they silently fall back to slow TCG and
+          # the boot-smoke driver times out before the guest shell starts.
+          boot.kernelModules = [ "kvm-intel" ];
           nix.settings = {
+            # The '?' marks the device optional so unrelated builds still
+            # run if nested virtualization is unavailable; the boot-smoke
+            # test then falls back to slow TCG and fails loudly instead of
+            # every sandboxed build failing on a missing bind mount.
+            extra-sandbox-paths = [ "/dev/kvm?" ];
             allowed-uris = [
               "github:"
               "https://github.com/"
