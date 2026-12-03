@@ -2,10 +2,15 @@
   config,
   pkgs,
   lib,
+  inputs,
   ...
 }:
 let
   adminSshKeys = import ./admin-ssh-keys.nix;
+  kernel72 = import ../../lib/kernel72.nix {
+    inherit inputs;
+    system = pkgs.stdenv.hostPlatform.system;
+  };
 in
 {
   hardware.sc0710.enable = true;
@@ -13,7 +18,9 @@ in
   # sc0710 is tested through 7.0+ upstream and confirmed working on
   # 7.1/7.2 (Nakildias/sc0710#69, #77); NixOS 7.2 config ships
   # CONFIG_VIDEOBUF2_DMA_SG=m, which the driver links unconditionally.
-  boot.kernelPackages = lib.mkForce pkgs.linuxPackages_7_2;
+  # 7.2 is EOL upstream and removed from current nixpkgs, so take the kernel
+  # from the dedicated nixpkgs-kernel72 input (see lib/kernel72.nix).
+  boot.kernelPackages = lib.mkForce kernel72.linuxPackages_7_2;
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;

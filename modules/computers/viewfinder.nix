@@ -2,6 +2,7 @@
 {
   flake.nixosConfigurations.viewfinder = inputs.nixpkgs.lib.nixosSystem {
     modules = [
+      { _module.args.inputs = inputs; }
       { nixpkgs.hostPlatform = (import ../../hosts/inventory.nix).viewfinder.system; }
 
       config.nixos.modules.thorn-interactive

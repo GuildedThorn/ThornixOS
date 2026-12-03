@@ -8,6 +8,14 @@
     # downstream Google Voice HAT drivers missing from mainline Linux.
     nixpkgs-rpi.url = "github:NixOS/nixpkgs/nixos-25.11";
 
+    # Kernel-only pin for hosts whose hardware support has not caught up to
+    # linuxPackages_latest. Nixpkgs deletes non-LTS kernel branches when they
+    # reach upstream EOL (linux_7_2 now throws), so keep the last rev that still
+    # ships 7.2.15 for granite (OpenZFS 2.4.4 supports Linux <= 7.2) and
+    # viewfinder (sc0710 confirmed through 7.2). Do not follow this input from
+    # the main nixpkgs; bumping it would remove linuxPackages_7_2 again.
+    nixpkgs-kernel72.url = "github:NixOS/nixpkgs/f9a75f41be3a74eab55d3a7679d34ad6cc0da977";
+
     openwrt-imagebuilder = {
       url = "github:astro/nix-openwrt-imagebuilder";
       inputs.nixpkgs.follows = "nixpkgs";
