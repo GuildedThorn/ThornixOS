@@ -213,7 +213,21 @@
 
             # The Rust evaluator only reads evaluator.toml; max_concurrent_evals
             # moved out of hydra.conf when the evaluator was rewritten.
-            evaluatorSettings.max_concurrent_evals = 1;
+            evaluatorPackage = pkgs.hydra-evaluator.overrideAttrs (oldAttrs: {
+              # Hydra hard-codes a separate ten-minute limit for helper
+              # processes. ThornixOS's flake metadata resolution can exceed
+              # that after an input bump, before eval_timeout applies.
+              postPatch = (oldAttrs.postPatch or "") + ''
+                substituteInPlace subprojects/hydra-evaluator/src/main.rs \
+                  --replace-fail \
+                    'std::time::Duration::from_mins(10)' \
+                    'std::time::Duration::from_mins(30)'
+              '';
+            });
+            evaluatorSettings = {
+              max_concurrent_evals = 1;
+              eval_timeout = 7200;
+            };
 
             # Forge runs with IPv6 disabled; the new listeners (gRPC, REST,
             # WebSocket) default to [::1] and fail to bind there.
