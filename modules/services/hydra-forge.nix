@@ -199,20 +199,8 @@
             minimumDiskFree = 20;
             minimumDiskFreeEvaluator = 10;
 
-            # Stylix resolves its pinned Base16 scheme through an IFD while
-            # evaluating each host. Hydra defaults this off independently of
-            # nix.conf, so opt in for this administrator-controlled jobset.
-            # Builds remain sandboxed and flake inputs remain URI-allowlisted.
-            # These keys are still read by the Perl hydra-eval-jobset that
-            # the new Rust evaluator scheduler spawns.
-            extraConfig = ''
-              allow_import_from_derivation = false
-              evaluator_workers = 4
-              evaluator_max_memory_size = 5000
-            '';
-
-            # The Rust evaluator only reads evaluator.toml; max_concurrent_evals
-            # moved out of hydra.conf when the evaluator was rewritten.
+            # The Rust evaluator reads these only from evaluator.toml; keeping
+            # them in hydra.conf silently falls back to one 4096 MiB worker.
             evaluatorPackage = pkgs.hydra-evaluator.overrideAttrs (oldAttrs: {
               # Hydra hard-codes a separate ten-minute limit for helper
               # processes. ThornixOS's flake metadata resolution can exceed
@@ -225,6 +213,9 @@
               '';
             });
             evaluatorSettings = {
+              allow_import_from_derivation = false;
+              evaluator_workers = 4;
+              evaluator_max_memory_size = 5000;
               max_concurrent_evals = 1;
               eval_timeout = 7200;
             };
