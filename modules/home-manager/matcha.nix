@@ -10,8 +10,8 @@
       cfg = config.thorn.programs.matcha;
 
       matcha = pkgs.matcha.overrideAttrs (oldAttrs: {
-        # Matcha leaks failed-auth sockets, deletes Gmail labels instead of
-        # moving mail to Trash, and runs rapid email actions concurrently.
+        # Matcha leaks failed-auth sockets and runs rapid email actions
+        # concurrently.
         patches = (oldAttrs.patches or [ ]) ++ [
           (pkgs.writeText "matcha-imap-reliability.patch" ''
             diff --git a/fetcher/fetcher.go b/fetcher/fetcher.go
@@ -37,44 +37,6 @@
              ''\t''\t''\treturn nil, fmt.Errorf("authentication error: %w", err)
              ''\t''\t}
              ''\t}
-            @@ -1458,6 +1461,18 @@
-             ''\t}
-             
-             ''\tuidSet := imap.UIDSetNum(imap.UID(uid))
-            +''\t// Gmail deletion must move mail to Trash. Marking it deleted and
-            +''\t// expunging only removes the current Gmail label.
-            +''\tif account.ServiceProvider == config.ProviderGmail {
-            +''\t''\ttrashMailbox, trashErr := getMailboxByAttr(c, imap.MailboxAttrTrash)
-            +''\t''\tif trashErr != nil {
-            +''\t''\t''\ttrashMailbox = getTrashMailbox(account)
-            +''\t''\t}
-            +''\t''\tif mailbox != trashMailbox {
-            +''\t''\t''\t_, moveErr := c.Move(uidSet, trashMailbox).Wait()
-            +''\t''\t''\treturn moveErr
-            +''\t''\t}
-            +''\t}
-             ''\tif err := c.Store(uidSet, &imap.StoreFlags{
-             ''\t''\tOp:     imap.StoreFlagsAdd,
-             ''\t''\tSilent: true,
-            @@ -1535,6 +1550,18 @@
-             ''\t}
-             
-             ''\tuidSet := uidsToUIDSet(uids)
-            +''\t// Gmail deletion must move mail to Trash. Marking it deleted and
-            +''\t// expunging only removes the current Gmail label.
-            +''\tif account.ServiceProvider == config.ProviderGmail {
-            +''\t''\ttrashMailbox, trashErr := getMailboxByAttr(c, imap.MailboxAttrTrash)
-            +''\t''\tif trashErr != nil {
-            +''\t''\t''\ttrashMailbox = getTrashMailbox(account)
-            +''\t''\t}
-            +''\t''\tif mailbox != trashMailbox {
-            +''\t''\t''\t_, moveErr := c.Move(uidSet, trashMailbox).Wait()
-            +''\t''\t''\treturn moveErr
-            +''\t''\t}
-            +''\t}
-             ''\tif err := c.Store(uidSet, &imap.StoreFlags{
-             ''\t''\tOp:     imap.StoreFlagsAdd,
-             ''\t''\tSilent: true,
             diff --git a/daemon/daemon.go b/daemon/daemon.go
             --- a/daemon/daemon.go
             +++ b/daemon/daemon.go
