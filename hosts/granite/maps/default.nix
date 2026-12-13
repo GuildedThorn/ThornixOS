@@ -71,14 +71,20 @@ let
       <script>
         var protocol = new pmtiles.Protocol();
         maplibregl.addProtocol("pmtiles", protocol.tile);
+        const params = new URLSearchParams(location.search);
+        const lat = Number(params.get("lat"));
+        const lon = Number(params.get("lon"));
+        const focus = lat >= 36.8 && lat <= 42.7 && lon >= -91.7 && lon <= -87.3 &&
+          !(lat === 40 && lon === -89);
         var map = new maplibregl.Map({
           container: "map",
           style: "style.json",
-          center: [-89.0, 40.0],
-          zoom: 6,
+          center: focus ? [lon, lat] : [-89.0, 40.0],
+          zoom: focus ? 11 : 6,
           minZoom: 5,
           maxBounds: [[-91.7, 36.8], [-87.3, 42.7]]
         });
+        if (focus) new maplibregl.Marker().setLngLat([lon, lat]).addTo(map);
         map.addControl(new maplibregl.NavigationControl(), "top-right");
         map.addControl(new maplibregl.ScaleControl({ maxWidth: 160, unit: "imperial" }), "bottom-left");
       </script>

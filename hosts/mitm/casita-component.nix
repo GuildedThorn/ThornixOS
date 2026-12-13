@@ -14,7 +14,7 @@ in
     casitaAssist = pkgs.buildHomeAssistantComponent {
       owner = "GuildedThorn";
       domain = "casita_assist";
-      version = "1.1.8";
+      version = "1.2.0";
       src = ../../packages/casita-assist;
     };
     storageSource = pkgs.writeText "casita-ha-storage.py" (
@@ -42,6 +42,7 @@ in
     routingTests = pkgs.runCommand "casita-routing-tests" { nativeBuildInputs = [ pkgs.python3 ]; } ''
       mkdir test
       cp ${routingSource} test/routing.py
+      cp ${../../packages/casita-assist/reference.py} test/reference.py
       cp ${routingTestSource} test/routing_test.py
       cd test
       python3 -B routing_test.py
@@ -53,7 +54,7 @@ in
         exec ${pkgs.python3}/bin/python3 ${storageSource} \
           --config-dir /var/lib/hass \
           --deck-host ${deckHost} \
-          --model granite4.1:3b \
+          --model qwen3.5:9b \
           --workflow-url ${workflowModelUrl} \
           --workflow-model ${workflowModelName} \
           --workflow-keep-alive 300 \

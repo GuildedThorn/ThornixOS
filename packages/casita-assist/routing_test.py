@@ -5,6 +5,9 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import AsyncMock, patch
+
+import reference
 
 
 MODULE_PATH = Path(__file__).with_name("routing.py")
@@ -12,6 +15,35 @@ SPEC = importlib.util.spec_from_file_location("casita_routing", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 ROUTING = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ROUTING)
+
+
+class ReferenceTests(unittest.IsolatedAsyncioTestCase):
+    def test_voice_routes(self):
+        self.assertEqual(reference.request("Read R F C 9 1 1 0."), ("RFC", "9110"))
+        self.assertEqual(reference.request("Look up Mars on Wikipedia"), ("Wikipedia", "mars"))
+        self.assertEqual(reference.request("Show me a map of Alsip"), ("Map", "alsip"))
+        for text in ("Is the wiki online?", "Make a workflow for maps", "RFC ../etc"):
+            self.assertIsNone(reference.request(text))
+
+    async def test_map_uses_exact_match_and_bounds(self):
+        suggestions = '[{"kind":"path","value":"Alsip, Illinois","path":"Alsip,_Illinois"}]'
+        page = '<meta name="geo.position" content="41.67;-87.73">'
+        with patch.object(reference, "_read", AsyncMock(side_effect=[suggestions, page])):
+            _, center = await reference.lookup(None, "Map", "alsip")
+            self.assertEqual(center, [41.67, -87.73])
+        with patch.object(reference, "_read", AsyncMock(side_effect=[
+            suggestions, page.replace("41.67", "51.67"), suggestions
+        ])):
+            _, center = await reference.lookup(None, "Map", "alsip")
+            self.assertIsNone(center)
+
+    async def test_wiki_skips_notes_and_infobox(self):
+        suggestions = '[{"kind":"path","value":"Mars","path":"Mars"}]'
+        page = ("<table><p>Ignore this very long infobox before the article.</p></table>"
+                "<p><b>Mars</b> is the fourth planet from the Sun.<sup>[1]</sup></p>")
+        with patch.object(reference, "_read", AsyncMock(side_effect=[suggestions, page])):
+            speech, _ = await reference.lookup(None, "Wikipedia", "mars")
+            self.assertEqual(speech, "From offline Wikipedia: Mars is the fourth planet from the Sun.")
 
 
 class WorkflowRoutingTests(unittest.TestCase):

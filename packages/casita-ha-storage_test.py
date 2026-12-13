@@ -118,7 +118,7 @@ class CasitaStorageMigrationTests(unittest.TestCase):
             storage.configure_entries(
                 entries,
                 "172.16.25.26",
-                "granite4.1:3b",
+                "qwen3.5:9b",
                 "http://192.168.1.6:11435",
                 "qwen3:14b",
                 300,
@@ -158,6 +158,11 @@ class CasitaStorageMigrationTests(unittest.TestCase):
         )
 
         self.assertEqual(deck_entry["data"]["url"], "http://172.16.25.26:11434")
+        agents = {sub["title"]: sub["data"] for sub in deck_entry["subentries"]}
+        for name in ("Casita Chat", "Casita Control"):
+            self.assertEqual(agents[name]["model"], "qwen3.5:9b")
+            self.assertEqual(agents[name]["num_ctx"], 8192)
+            self.assertFalse(agents[name]["think"])
         self.assertNotIn(
             storage.WORKFLOW_SUBENTRY_TITLE,
             {subentry["title"] for subentry in deck_entry["subentries"]},

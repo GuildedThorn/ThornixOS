@@ -193,10 +193,12 @@
         port = 11434;
         openFirewall = false;
         loadModels = [
+          "qwen3.5:9b"
+          # Keep the smaller baseline available for casita-model-benchmark.
           "granite4.1:3b"
         ];
         environmentVariables = {
-          OLLAMA_CONTEXT_LENGTH = "4096";
+          OLLAMA_CONTEXT_LENGTH = "8192";
           OLLAMA_IGPU_ENABLE = "1";
           OLLAMA_KEEP_ALIVE = "60m";
           OLLAMA_MAX_LOADED_MODELS = "1";
@@ -306,8 +308,9 @@
         serviceConfig = {
           CPUQuota = "600%";
           IOSchedulingClass = "idle";
-          MemoryHigh = "6G";
-          MemoryMax = "7G";
+          # The 9B weights share RAM with Vulkan, Kokoro and the kiosk.
+          MemoryHigh = "8G";
+          MemoryMax = "9G";
           Nice = 10;
           OOMScoreAdjust = 500;
           Restart = "on-failure";

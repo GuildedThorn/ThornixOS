@@ -22,10 +22,11 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, MATCH_ALL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers import config_validation as cv, llm
+from homeassistant.helpers import config_validation as cv, intent, llm
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util.json import JsonObjectType
 
+from . import reference
 from .routing import (
     is_news_request,
     is_sports_request,
@@ -41,7 +42,7 @@ CHAT_AGENT = "conversation.casita_chat"
 CONTROL_AGENT = "conversation.casita_control"
 WORKFLOW_AGENT = "conversation.casita_workflows"
 LEGACY_AGENT = "conversation.casita_local"
-MODEL_NAME = "granite4.1:3b"
+MODEL_NAME = "qwen3.5:9b"
 WORKFLOW_MODEL_NAME = "qwen3:14b"
 VOICE_NAME = "Kokoro · Heart"
 EVENT_PROGRESS = "casita_assist_progress"
@@ -299,6 +300,29 @@ class CasitaRouter(conversation.ConversationEntity):
         domain_data = self.hass.data.get(DOMAIN)
         if isinstance(domain_data, dict):
             domain_data["turn_serial"] = int(domain_data.get("turn_serial", 0)) + 1
+        lookup = reference.request(user_input.text)
+        if lookup:
+            kind, topic = lookup
+            _emit_progress(
+                self.hass, "routing", route="reference", model="Granite library",
+                tool=kind, label="Checking the offline library", detail=topic,
+            )
+            try:
+                speech, center = await reference.lookup(
+                    async_get_clientsession(self.hass), kind, topic
+                )
+            except (ClientError, TimeoutError, ValueError):
+                _LOGGER.warning("Casita offline %s lookup failed", kind, exc_info=True)
+                speech, center = "I couldn't read that from the offline library.", None
+            _emit_progress(
+                self.hass, "complete", route="reference", model="Granite library",
+                tool=kind, map_center=center, elapsed_ms=round((time.monotonic() - started) * 1000),
+            )
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech(speech)
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id
+            )
         if await self._matches_local_intent(user_input):
             route = "local"
             target = conversation.HOME_ASSISTANT_AGENT
@@ -1572,7 +1596,8 @@ class CasitaHealthView(http.HomeAssistantView):
         workflow_backend_ready = hass.states.is_state(
             "sensor.casita_workflow_model", "ready"
         )
-        healthy = all(ready.values()) and workflow_backend_ready
+        deck_backend_ready = hass.states.is_state("sensor.deck_conversation_model", "ready")
+        healthy = all(ready.values()) and deck_backend_ready and workflow_backend_ready
         return self.json(
             {
                 "status": "healthy" if healthy else "degraded",
@@ -1581,6 +1606,7 @@ class CasitaHealthView(http.HomeAssistantView):
                 "control_agent": ready[CONTROL_AGENT],
                 "workflow_agent": ready[WORKFLOW_AGENT],
                 "model": MODEL_NAME,
+                "deck_backend_ready": deck_backend_ready,
                 "workflow_model": workflow_model,
                 "workflow_backend": workflow_backend,
                 "workflow_backend_ready": workflow_backend_ready,

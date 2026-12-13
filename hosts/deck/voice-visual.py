@@ -216,6 +216,7 @@ class StateHub:
                     "model": str(progress.get("model") or "")[:64],
                     "voice": str(progress.get("voice") or "")[:64],
                     "elapsed_ms": progress.get("elapsed_ms"),
+                    "map_center": progress.get("map_center"),
                 }
             )
             # Progress delivery is asynchronous. Only change the conversational
@@ -315,6 +316,7 @@ class StateHub:
                 assistant_stage="",
                 route="",
                 tool="",
+                map_center=None,
                 elapsed_ms=None,
             )
 
@@ -452,6 +454,7 @@ class StateHub:
                 assistant_stage="",
                 route="",
                 tool="",
+                map_center=None,
                 elapsed_ms=None,
                 connected=True,
             )
@@ -1015,7 +1018,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "script-src 'self' 'unsafe-inline'; connect-src 'self'",
+            "script-src 'self' 'unsafe-inline'; connect-src 'self'; "
+            "frame-src https://wiki.guildedthorn.arpa/maps/",
         )
         self.end_headers()
         try:

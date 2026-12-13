@@ -284,7 +284,7 @@ in
               unique_id = "deck_conversation_model";
               value_template = ''
                 {% set models = value_json.models | default([], true) %}
-                {{ "ready" if models | selectattr("name", "equalto", "granite4.1:3b") | list | count > 0 else "missing" }}
+                {{ "ready" if models | selectattr("name", "equalto", "qwen3.5:9b") | list | count > 0 else "missing" }}
               '';
             }
           ];
@@ -399,7 +399,7 @@ in
               "wake_word": states("select.deck_voice_wake_word"),
               "assistant": states("select.deck_voice_assistant"),
               "model": states("sensor.deck_conversation_model"),
-              "model_name": "granite4.1:3b",
+              "model_name": "qwen3.5:9b",
               "workflow_model": states("sensor.casita_workflow_model"),
               "workflow_model_name": "${workflowModelName}",
               "workflow_model_host": "nixos-gpu",
@@ -477,6 +477,7 @@ in
             "voice": voice | default(""),
             "label": label | default(""),
             "detail": detail | default(""),
+            "map_center": map_center | default(none),
             "elapsed_ms": elapsed_ms | default(none)
           } | to_json }}
         '';
@@ -639,6 +640,7 @@ in
                 voice = ''{{ trigger.event.data.voice | default("") }}'';
                 label = ''{{ trigger.event.data.label | default("") }}'';
                 detail = ''{{ trigger.event.data.detail | default("") }}'';
+                map_center = "{{ trigger.event.data.map_center | default(none) }}";
                 elapsed_ms = "{{ trigger.event.data.elapsed_ms | default(none) }}";
               };
               continue_on_error = true;
@@ -824,7 +826,7 @@ in
     faster-whisper.servers.english = {
       enable = true;
       uri = "tcp://127.0.0.1:10300";
-      model = "base-int8";
+      model = "small-int8";
       language = "en";
       sttLibrary = "faster-whisper";
       device = "cpu";
@@ -832,6 +834,7 @@ in
         Casita. Jamie Duddleston. Thornix. ThornFlix. SOC. Sieve.
         Greenbone. Okay Nabu. Steam Deck. Sony TV. Home Assistant.
         Daily briefing. Weather forecast. Network rack. Security status.
+        Offline Wikipedia. RFC. Illinois. Alsip. Chicago. Offline map.
         Mute the TV. Fix the microphone.
       '';
       zeroconf.enable = false;

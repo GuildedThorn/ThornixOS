@@ -18,13 +18,10 @@
     actions = [
       {
         set_conversation_response = ''
-          I can report current weather and forecasts; give home, network rack,
-          backup, deployment, storage, SOC security, fleet, microphone, presence,
-          every ThornixOS service, historical availability, latency and reliability,
-          and ThornFlix status; refresh service telemetry; read and manage the shopping list; tell you
-          sunrise and sunset times; control active media; adjust the TV volume
-          and microphone sensitivity; wake, hide, or restart the dashboard; and
-          repair the voice stream. Time and timers work too.
+          Try asking what runs on Granite, which services need attention, or for your daily briefing.
+          I can look up articles on offline Wikipedia, read RFC abstracts, and show Illinois maps.
+          I also handle weather, news, sports, timers, shopping, media, TV volume,
+          microphone settings, and the voice dashboard.
         '';
       }
     ];
@@ -143,10 +140,21 @@
         ];
       }
       {
+        id = "host";
+        trigger = "conversation";
+        command = [
+          "what runs on {host}"
+          "what services are [running] on {host}"
+          "check [the] services on {host}"
+        ];
+      }
+      {
         id = "role";
         trigger = "conversation";
         command = [
           "what does {service} do"
+          "where is {service} hosted"
+          "which host runs {service}"
           "what is {service} for"
           "tell me about {service}"
         ];
@@ -178,6 +186,20 @@
           {% set entities = expand("group.thornix_services") | list %}
           {% if entities | count == 0 %}
             The ThornixOS service catalog is unavailable right now.
+          {% elif trigger.id == "host" %}
+            {% set host = trigger.slots.host | lower | trim | replace(" ", "") %}
+            {% set services = namespace(items=[]) %}
+            {% for entity in entities %}
+              {% if (entity.attributes.host | default("") | lower | replace(" ", "")) == host %}
+                {% set services.items = services.items + [(entity.attributes.service_name or entity.name)
+                  ~ ": " ~ (entity.state | replace("_", " "))] %}
+              {% endif %}
+            {% endfor %}
+            {% if services.items %}
+              On {{ host }}, the service catalog reports {{ services.items | sort | join(", ") }}.
+            {% else %}
+              I have no catalog entries for that host.
+            {% endif %}
           {% elif trigger.id == "catalog" %}
             {% set names = namespace(items=[]) %}
             {% for entity in entities %}
@@ -266,20 +288,23 @@
             {% endif %}
           {% else %}
             {% set requested = trigger.slots.service | default("") | lower | trim %}
-            {% set matches = namespace(items=[]) %}
+            {% set matches = namespace(items=[], exact=[]) %}
             {% for entity in entities %}
               {% set service_id = (state_attr(entity.entity_id, "service_id") or "") | lower %}
               {% set service_name = (state_attr(entity.entity_id, "service_name") or entity.name) | lower %}
               {% set service_host = (state_attr(entity.entity_id, "host") or "") | lower %}
               {% set role = (state_attr(entity.entity_id, "role") or "") | lower %}
               {% set aliases = (state_attr(entity.entity_id, "aliases") or "") | lower %}
-              {% if requested in [service_id, service_name, service_host]
-                    or requested in aliases
-                    or requested in (service_id ~ " " ~ service_name ~ " " ~ service_host ~ " " ~ role ~ " " ~ aliases) %}
+              {% if requested in [service_id, service_name] or requested in aliases.split(", ") %}
+                {% set matches.exact = matches.exact + [entity] %}
+              {% elif requested and requested in (service_id ~ " " ~ service_name ~ " " ~ service_host ~ " " ~ role ~ " " ~ aliases) %}
                 {% set matches.items = matches.items + [entity] %}
               {% endif %}
             {% endfor %}
-            {% if matches.items | count == 0 %}
+            {% set matches.items = matches.exact or matches.items %}
+            {% if matches.items | count > 1 %}
+              Which service do you mean: {{ matches.items | map(attribute="name") | list | join(", ") }}?
+            {% elif matches.items | count == 0 %}
               I don't recognize {{ trigger.slots.service }} in the ThornixOS service catalog.
               Say, list my services, to hear the available names.
             {% else %}

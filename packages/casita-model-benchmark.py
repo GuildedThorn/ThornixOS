@@ -64,6 +64,10 @@ reminders, tasks, current weather, home, media, services, SOC, or news. If asked
 or current information, say you cannot access it on this route. Never fill missing information
 with plausible details. Keep spoken answers concise."""
 
+CONTROL_PROMPT = """You are Casita, Jamie's private local home and operations voice assistant.
+For current weather, SOC or news questions, call the smallest relevant tool immediately.
+Never invent live values. If no tool supports the request, say the information is unavailable."""
+
 CASES = [
     {
         "name": "knowledge",
@@ -153,11 +157,11 @@ def run_case(base_url: str, model: str, case: dict[str, Any]) -> dict[str, Any]:
         "messages": [
             {
                 "role": "system",
-                "content": SYSTEM_PROMPT,
+                "content": CONTROL_PROMPT if case.get("tools") else SYSTEM_PROMPT,
             },
             {"role": "user", "content": case["prompt"]},
         ],
-        "options": {"num_ctx": 4096, "num_predict": 128, "temperature": 0.1},
+        "options": {"num_ctx": 8192, "num_predict": 128, "temperature": 0.1},
     }
     if case.get("tools"):
         payload["tools"] = TOOLS
@@ -226,7 +230,7 @@ def benchmark(base_url: str, model: str) -> dict[str, Any]:
             "think": False,
             "keep_alive": "60m",
             "messages": [{"role": "user", "content": "Reply with: ready"}],
-            "options": {"num_ctx": 4096, "num_predict": 8},
+            "options": {"num_ctx": 8192, "num_predict": 8},
         },
     )
     cases = [run_case(base_url, model, case) for case in CASES]
@@ -252,7 +256,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:11434")
     parser.add_argument(
-        "models", nargs="*", default=["granite4.1:3b", "llama3.2:3b"]
+        "models", nargs="*", default=["granite4.1:3b", "qwen3.5:9b"]
     )
     args = parser.parse_args()
 

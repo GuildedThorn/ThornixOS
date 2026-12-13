@@ -180,9 +180,9 @@ def configure_entries(
         "Casita Chat",
         {
             "keep_alive": -1.0,
-            "max_history": 4.0,
+            "max_history": 8.0,
             "model": model,
-            "num_ctx": 4096.0,
+            "num_ctx": 8192.0,
             "prompt": CHAT_PROMPT,
             "think": False,
         },
@@ -193,9 +193,9 @@ def configure_entries(
         {
             "keep_alive": -1.0,
             "llm_hass_api": ["casita"],
-            "max_history": 3.0,
+            "max_history": 6.0,
             "model": model,
-            "num_ctx": 4096.0,
+            "num_ctx": 8192.0,
             "prompt": CONTROL_PROMPT,
             "think": False,
         },
@@ -402,7 +402,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-dir", type=Path, default=Path("/var/lib/hass"))
     parser.add_argument("--deck-host", default="172.16.25.26")
-    parser.add_argument("--model", default="granite4.1:3b")
+    parser.add_argument("--model", default="qwen3.5:9b")
     parser.add_argument("--workflow-url", default="http://192.168.1.6:11435")
     parser.add_argument("--workflow-model", default="qwen3:14b")
     parser.add_argument("--workflow-keep-alive", type=int, default=300)
