@@ -64,10 +64,6 @@ in
   # visible on either display.
   thorn.captureCard.enable = true;
 
-  boot.extraModulePackages = with config.boot.kernelPackages; [
-    nvidia_x11
-  ];
-
   nixpkgs.overlays = [
     (final: prev: {
       obs-studio = prev.obs-studio.override {

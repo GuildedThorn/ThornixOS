@@ -17,6 +17,13 @@
       modDirVersion = kernel.modDirVersion;
       version = lib.fileContents "${sc0710Src}/version";
 
+      # choose between proprietary nvidia mod or open output
+      nvidiaKernelModules =
+        if config.hardware.nvidia.open or false then
+          kernelPackages.nvidia_x11.open
+        else
+          kernelPackages.nvidia_x11.mod;
+
       signedDriver = pkgs.stdenv.mkDerivation {
         pname = "sc0710";
         inherit version;
@@ -51,7 +58,7 @@
         # Replace the unsigned module from the sc0710 flake. Keep the other
         # hosts' extra module sets intact.
         boot.extraModulePackages = lib.mkForce [
-          config.boot.kernelPackages.nvidia_x11
+          nvidiaKernelModules
           signedDriver
         ];
       };
