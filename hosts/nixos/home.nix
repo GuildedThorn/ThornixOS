@@ -128,27 +128,21 @@ in
           # Flush against the HP's right edge (2409+1920) and bottom-aligned
           # with both 1080p panels (3250+1080-480), so a full-desktop grab is
           # one contiguous strip.
-          position = "4329x3850";
+          position = "6356x3850";
           # Native 1:1 for the CRT SOC display — fractional downscaling just
           # blurs a tube; the eww widget is designed for 720x480 logical.
           scale = "1.0";
         }
         {
-          output = "desc:LG Electronics 24GN50W 0x0006C019";
-          mode = "1920x1080@144.0";
-          position = "489x3250";
-          scale = "1.0";
-        }
-        {
           output = "desc:HP Inc. HP X24ih 1CR1211S3F";
           mode = "1920x1080@143.98";
-          position = "2409x3235";
+          position = "2516x3250";
           scale = "1.0";
         }
         {
           output = "desc:Elgato Systems LLC Elgato1080HDR 0x00107BB0";
           mode = "1920x1080@143.88";
-          position = "4329x3235";
+          position = "4436x3250";
           scale = "1.0";
         }
       ];
