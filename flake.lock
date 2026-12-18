@@ -194,6 +194,26 @@
         "type": "github"
       }
     },
+    "ephemeris": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797613265,
+        "narHash": "sha256-BClWZzj8zJnbs0KxuYxOTHlML1gVnH2fd5F3Imdeddg=",
+        "owner": "GuildedThorn",
+        "repo": "Ephemeris",
+        "rev": "756ce80dd235ca673431a8c2ce4b35fddc74f11c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "GuildedThorn",
+        "repo": "Ephemeris",
+        "type": "github"
+      }
+    },
     "files": {
       "flake": false,
       "locked": {
@@ -1532,6 +1552,7 @@
         "awww": "awww",
         "comin": "comin",
         "disko": "disko",
+        "ephemeris": "ephemeris",
         "files": "files",
         "finix-src": "finix-src",
         "flake-compat": "flake-compat_3",

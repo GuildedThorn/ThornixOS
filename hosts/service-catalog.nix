@@ -114,6 +114,23 @@
     ];
   }
   {
+    id = "cyberchef";
+    name = "CyberChef";
+    role = "Data analysis and transformation";
+    host = "codex";
+    inventoryHost = "codex";
+    probeUrl = "https://cyberchef.guildedthorn.arpa/";
+    launchUrl = "https://cyberchef.guildedthorn.arpa/";
+    icon = "mdi:chef-hat";
+    aliases = [
+      "cyberchef"
+      "cyber chef"
+      "data analysis"
+      "encoding"
+      "encoding"
+    ];
+  }
+  {
     id = "courier";
     name = "Courier";
     role = "Stalwart mail";
@@ -252,6 +269,22 @@
       "password recovery"
       "cracking rig"
       "hashcat"
+    ];
+  }
+  {
+    id = "ephemeris";
+    name = "Ephemeris";
+    role = "Project memory and planning engine";
+    host = "ephemeris";
+    inventoryHost = "ephemeris";
+    probeUrl = "https://ephemeris.guildedthorn.arpa/health";
+    launchUrl = "https://ephemeris.guildedthorn.arpa/";
+    icon = "mdi:orbit-variant";
+    aliases = [
+      "ephemeris"
+      "project memory"
+      "planning engine"
+      "evidence graph"
     ];
   }
   {

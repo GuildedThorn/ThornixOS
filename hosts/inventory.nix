@@ -101,6 +101,7 @@ in
         "https://search.guildedthorn.arpa/"
         "https://feeds.guildedthorn.arpa/healthcheck"
         "https://rss-bridge.guildedthorn.arpa/?action=health"
+        "https://cyberchef.guildedthorn.arpa/"
       ];
     };
   };
@@ -176,6 +177,18 @@ in
       canary = true;
       readyFiles = [ "hosts/hound/telemetry.nix" ];
       probes = [ "https://hound.guildedthorn.arpa/app/index.html" ];
+    };
+  };
+
+  ephemeris = mkHost {
+    address = "172.16.25.69";
+    fqdn = "ephemeris.guildedthorn.arpa";
+    role = "project-memory";
+    monitoring = {
+      mode = "scrape";
+      journal = true;
+      canary = true;
+      probes = [ "https://ephemeris.guildedthorn.arpa/health" ];
     };
   };
 

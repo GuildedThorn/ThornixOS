@@ -4,6 +4,12 @@
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
 
+    # Project memory and planning engine (local-first, evidence-backed execution graph).
+    ephemeris = {
+      url = "github:GuildedThorn/Ephemeris";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Stable Raspberry Pi kernel is binary-cached for aarch64 and retains the
     # downstream Google Voice HAT drivers missing from mainline Linux.
     nixpkgs-rpi.url = "github:NixOS/nixpkgs/nixos-25.11";

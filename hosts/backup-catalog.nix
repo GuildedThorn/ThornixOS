@@ -49,6 +49,11 @@ in
     services = [ "step-ca" ];
   })
   (managed {
+    id = "ephemeris-state";
+    host = "ephemeris";
+    services = [ "ephemeris" ];
+  })
+  (managed {
     id = "atlas-state";
     host = "atlas";
     services = [ "netbox" ];
