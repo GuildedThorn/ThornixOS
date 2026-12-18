@@ -1,12 +1,11 @@
-{ ... }:
+{ inputs, ... }:
 {
   nixos.modules.services-audit-stack = {
-    # Keep the unpublished audit-stack snapshot inside ThornixOS so builds
-    # do not depend on a GitHub revision the maintainer cannot push.
+    # Observe-only host audit stack pinned as a flake input.
     imports = [
-      ../../vendor/audit-stack/rpc-auditor.nix
-      ../../vendor/audit-stack/ipc-auditor.nix
-      ../../vendor/audit-stack/session-auditor.nix
+      "${inputs.audit-stack}/rpc-auditor.nix"
+      "${inputs.audit-stack}/ipc-auditor.nix"
+      "${inputs.audit-stack}/session-auditor.nix"
     ];
   };
 }

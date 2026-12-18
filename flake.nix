@@ -154,6 +154,12 @@
       flake = false;
     };
 
+    # Observe-only host audit stack (rpc/ipc/session daemons).
+    audit-stack = {
+      url = "github:GuildedThorn/audit-stack";
+      flake = false;
+    };
+
     # Source lock for OpenCode's Ghidra MCP bridge. Paired with the pinned
     # release wheel below; the extension itself is installed into the
     # per-user Ghidra profile (it must match the Ghidra build exactly).

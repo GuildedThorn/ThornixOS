@@ -33,6 +33,22 @@
         "type": "github"
       }
     },
+    "audit-stack": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797610091,
+        "narHash": "sha256-rwTGJNta1lXwDJO62RWRfGai5xGtByFb3rjiwSpBsiA=",
+        "owner": "GuildedThorn",
+        "repo": "audit-stack",
+        "rev": "a4071e0e02d79aadc135842dde542e6220fe6831",
+        "type": "github"
+      },
+      "original": {
+        "owner": "GuildedThorn",
+        "repo": "audit-stack",
+        "type": "github"
+      }
+    },
     "awww": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -1512,6 +1528,7 @@
     },
     "root": {
       "inputs": {
+        "audit-stack": "audit-stack",
         "awww": "awww",
         "comin": "comin",
         "disko": "disko",
