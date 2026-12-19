@@ -201,11 +201,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797613265,
-        "narHash": "sha256-BClWZzj8zJnbs0KxuYxOTHlML1gVnH2fd5F3Imdeddg=",
+        "lastModified": 1797703455,
+        "narHash": "sha256-JzGGPt7cNY5938k9R7pgW950G6Kapb7jmY2yHjoD8gg=",
         "owner": "GuildedThorn",
         "repo": "Ephemeris",
-        "rev": "756ce80dd235ca673431a8c2ce4b35fddc74f11c",
+        "rev": "fe5ed82173d5a32d41e54818c99806d4e691d934",
         "type": "github"
       },
       "original": {

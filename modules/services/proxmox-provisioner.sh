@@ -432,19 +432,26 @@ verify_installer() {
 }
 
 reboot_to_installed_system() {
-  local attempt
+  local attempt state
 
-  note "Rebooting $profile_name from the installer into its disk"
-  remote systemctl reboot >/dev/null 2>&1 || true
+  # qm set --boot updates the VM config for the next QEMU start, not the boot
+  # order of an already-running guest. A guest-initiated reboot therefore keeps
+  # the original ISO-first order. Stop and start the VM so Proxmox applies the
+  # Disko boot target we set before installation.
+  note "Restarting VM $vmid so Proxmox applies the Disko boot order"
+  root_run "$qm_command" stop "$vmid" >/dev/null ||
+    die "VM $vmid did not accept a stop request"
 
   for ((attempt = 1; attempt <= 60; attempt++)); do
-    if ! remote true >/dev/null 2>&1; then
-      return 0
-    fi
+    state=$(read_vm_state)
+    [[ $state == "stopped" ]] && break
     sleep 1
   done
+  [[ $(read_vm_state) == "stopped" ]] ||
+    die "VM $vmid did not stop before the Disko boot restart"
 
-  die "VM $vmid did not leave the installer after its reboot request"
+  root_run "$qm_command" start "$vmid" >/dev/null ||
+    die "VM $vmid did not start from the installed disk"
 }
 
 readiness_checks_pass() {

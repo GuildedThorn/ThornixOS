@@ -17,6 +17,7 @@ in
       ../../hosts/ephemeris/secrets.nix
 
       {
+        thorn.ephemeris.enable = true;
         users.users.root.openssh.authorizedKeys.keys = adminSshKeys;
       }
     ];
