@@ -2,8 +2,8 @@
 # https://greenbone.github.io/docs/latest/_static/compose.yaml
 # Upstream snapshot SHA256 (2026-08-06):
 # 5b5117a7c200491de13bc7b79c97dc858c016c51017982d8f1de7ca077c1a868
-# Application-image digests refreshed 2026-11-27 after Greenbone republished
-# the rolling stable/stable-slim/latest tags.
+# Application-image digests refreshed 2026-12-21 (amd64) after Greenbone
+# retired the previous manifests (stable/gvm-config+nginx latest).
 #
 # Executable application images are pinned to their linux/amd64 manifest
 # digests. Feed/data images deliberately remain on Greenbone's rolling tags and
@@ -80,7 +80,7 @@ services:
       - gpg_data_vol:/mnt
 
   redis-server:
-    image: registry.community.greenbone.net/community/redis-server@sha256:b4c26eaf547ff91dc417e5d75690b2017890bf7ac8c6090c352739efb00260ff
+    image: registry.community.greenbone.net/community/redis-server@sha256:6da6a7c7221aa3ab231961fd6ca001d552b6a2c7727ac6201c6d8a360baa963a
     deploy:
       restart_policy:
         condition: any
@@ -88,7 +88,7 @@ services:
       - redis_socket_vol:/run/redis/
 
   pg-gvm:
-    image: registry.community.greenbone.net/community/pg-gvm@sha256:6684d563b55856a584e1977d55e99783bbca56992741b70d8017351f48696b15
+    image: registry.community.greenbone.net/community/pg-gvm@sha256:4f03fb67e8d2fbe142402b5bbf78bda8c89ae5e2b0fa88d6c0a4aa0f72891ad0
     deploy:
       restart_policy:
         condition: any
@@ -100,7 +100,7 @@ services:
         condition: service_completed_successfully
 
   pg-gvm-migrator:
-    image: registry.community.greenbone.net/community/pg-gvm-migrator@sha256:3bca45b45c5fc7bd5223f1e80c6fa1eb445f2a4c50d7b23796e88595c79b2e08
+    image: registry.community.greenbone.net/community/pg-gvm-migrator@sha256:c46ff32b25a94c1ce8040183d2ae7c3ce5cee700a2388e89457c3170d0a348a7
     deploy:
       restart_policy:
         condition: none
@@ -109,7 +109,7 @@ services:
       - psql_socket_vol:/var/run/postgresql
 
   gvmd:
-    image: registry.community.greenbone.net/community/gvmd@sha256:f00e82fd353e8cd1dc5230704bb53c5497b66ad9beb777db6e9918fc129f6606
+    image: registry.community.greenbone.net/community/gvmd@sha256:ddb290476ed422c0d36e9f22bb0e5a3f956230b6ba9fbe797042ab31d2af51fc
     deploy:
       restart_policy:
         condition: any
@@ -142,7 +142,7 @@ services:
         condition: service_healthy
 
   gsa:
-    image: registry.community.greenbone.net/community/gsa@sha256:66e0bc3ca2c49d38a800c70c3d07cf87eda68f3ae367d62d703321604926948f
+    image: registry.community.greenbone.net/community/gsa@sha256:957811aefa3ab04c5ce078d836f61741009e5ea2a971ab2636b38f19dc6eeff4
     environment:
       MOUNT_PATH: "/mnt/web"
       KEEP_ALIVE: "1"
@@ -153,7 +153,7 @@ services:
       - gsa_data_vol:/mnt/web
 
   gsad:
-    image: registry.community.greenbone.net/community/gsad@sha256:12bfab5c8ff0a4c909d1fb0ffac6dedf68789a88a370ceed31c8330043d6cdc1
+    image: registry.community.greenbone.net/community/gsad@sha256:9cf5220ca56b7c172af22db4fe77651737c6b8d26ff313792e7ee28fd90362fe
     deploy:
       restart_policy:
         condition: any
@@ -168,7 +168,7 @@ services:
         condition: service_started
 
   gvm-config:
-    image: registry.community.greenbone.net/community/gvm-config@sha256:f552513d0e4a890f1e750d089fb4edd466b004e889b8975c2e6cdb42fce8232a
+    image: registry.community.greenbone.net/community/gvm-config@sha256:80ea70671105baea3477c364d6f620f1b633b15fef2d94cd405df64d6588bdcf
     environment:
       ENABLE_NGINX_CONFIG: "true"
       ENABLE_TLS_GENERATION: "true"
@@ -179,7 +179,7 @@ services:
       - nginx_certificates_vol:/mnt/nginx/certs
 
   nginx:
-    image: registry.community.greenbone.net/community/nginx@sha256:460ec3761cabddc91299b4b04696aceed386da323dc660b84653e016102d4a3a
+    image: registry.community.greenbone.net/community/nginx@sha256:19eec76a3e0ab2fb909c3dc9f231d77c2c5864d29633604155c8a57ceee47d4d
     # The generated self-signed listener is never exposed to the network.
     # NixOS nginx reaches it over loopback and terminates trusted Anvil TLS.
     ports:
@@ -200,7 +200,7 @@ services:
         condition: service_started
 
   configure-openvas:
-    image: registry.community.greenbone.net/community/openvas-scanner@sha256:2c449225f0d3d10cb2b19aaf41af5a3c027add51003bb46212a2d6fa9427b4e1
+    image: registry.community.greenbone.net/community/openvas-scanner@sha256:3a8ada8ce8849cd9df0bdf2d2430d9a1322390f1326dfaa7e018356c5a7d2090
     volumes:
       - openvas_data_vol:/mnt
       - openvas_log_data_vol:/var/log/openvas
@@ -216,7 +216,7 @@ services:
         chmod 666 /var/log/openvas/openvas.log
 
   openvas:
-    image: registry.community.greenbone.net/community/openvas-scanner@sha256:2c449225f0d3d10cb2b19aaf41af5a3c027add51003bb46212a2d6fa9427b4e1
+    image: registry.community.greenbone.net/community/openvas-scanner@sha256:3a8ada8ce8849cd9df0bdf2d2430d9a1322390f1326dfaa7e018356c5a7d2090
     volumes:
       - openvas_data_vol:/etc/openvas
       - openvas_log_data_vol:/var/log/openvas
@@ -231,7 +231,7 @@ services:
         condition: service_completed_successfully
 
   openvasd:
-    image: registry.community.greenbone.net/community/openvas-scanner@sha256:2c449225f0d3d10cb2b19aaf41af5a3c027add51003bb46212a2d6fa9427b4e1
+    image: registry.community.greenbone.net/community/openvas-scanner@sha256:3a8ada8ce8849cd9df0bdf2d2430d9a1322390f1326dfaa7e018356c5a7d2090
     deploy:
       restart_policy:
         condition: any
@@ -259,7 +259,7 @@ services:
           - openvasd
 
   ospd-openvas:
-    image: registry.community.greenbone.net/community/ospd-openvas@sha256:088c03ce1c4ed2ae12d397722b07881a2f34fe4609a6a17c35a850dce5d46593
+    image: registry.community.greenbone.net/community/ospd-openvas@sha256:31a85272abc77521c98451ce6834ed7d2f887e98ff1b26ff3fd94f00d000b169
     deploy:
       restart_policy:
         condition: any
@@ -300,7 +300,7 @@ services:
         condition: service_healthy
 
   gvm-tools:
-    image: registry.community.greenbone.net/community/gvm-tools@sha256:af65ffb9cdce502fa1218dc1e7f8feb2dc62c59806efe76e1ccd66fa3f8911b6
+    image: registry.community.greenbone.net/community/gvm-tools@sha256:53d294ab34b1a7fe3582826560aa8a6dcdfb395e396b195a03dd7d4b3b9cd885
     volumes:
       - gvmd_socket_vol:/run/gvmd
       - ospd_openvas_socket_vol:/run/ospd
