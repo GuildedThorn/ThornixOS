@@ -117,8 +117,9 @@ services:
       - gvmd_data_vol:/var/lib/gvm
       # The NixOS unit sieve-greenbone-osp-compat extracts the pre-timeout
       # OSP library from gvmd 26.43.0 here before the stack starts. gvmd
-      # 26.46 otherwise aborts the VT import after 32 seconds.
-      - /var/lib/sieve/osp-compat/libgvm_osp.so.23.15.0:/usr/local/lib/libgvm_osp.so.23.20.1:ro
+      # 26.46+ aborts the VT import after 32 seconds; mount over the soname
+      # the current gvmd links (23.22.1 in gvmd 26.47.0).
+      - /var/lib/sieve/osp-compat/libgvm_osp.so.23.15.0:/usr/local/lib/libgvm_osp.so.23.22.1:ro
       - scap_data_vol:/var/lib/gvm/scap-data/
       - cert_data_vol:/var/lib/gvm/cert-data
       - data_objects_vol:/var/lib/gvm/data-objects/gvmd
