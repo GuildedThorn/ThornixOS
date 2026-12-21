@@ -14,7 +14,7 @@
 
   readiness = {
     displayName = "Codex";
-    label = "Codex private search, RSS generator, and feed reader";
+    label = "Codex private search, feeds, and CyberChef";
     timeoutSeconds = 1800;
     units = [
       "codex-news.service"
@@ -43,11 +43,18 @@
         resolve = "rss-bridge.guildedthorn.arpa:443:172.16.25.67";
         expectPattern = "all is good";
       }
+      {
+        url = "https://cyberchef.guildedthorn.arpa/";
+        caCertificate = ../../certs/ThornCloud_CA.crt;
+        resolve = "cyberchef.guildedthorn.arpa:443:172.16.25.67";
+        expectPattern = "CyberChef";
+      }
     ];
     readyLines = [
       "Search: https://search.guildedthorn.arpa/"
       "Feeds: https://feeds.guildedthorn.arpa/"
       "RSS Bridge: https://rss-bridge.guildedthorn.arpa/"
+      "CyberChef: https://cyberchef.guildedthorn.arpa/"
       "Run 'codex-initial-password' as root for the initial Miniflux login."
     ];
   };

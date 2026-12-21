@@ -12,6 +12,7 @@
       searchHostname = "search.guildedthorn.arpa";
       feedsHostname = "feeds.guildedthorn.arpa";
       rssBridgeHostname = "rss-bridge.guildedthorn.arpa";
+      cyberchefHostname = "cyberchef.guildedthorn.arpa";
       credentialsDirectory = "/var/lib/codex";
       searxEnvironment = "${credentialsDirectory}/searx.env";
       minifluxCredentials = "${credentialsDirectory}/miniflux-admin.env";
@@ -273,6 +274,7 @@
           searchHostname
           feedsHostname
           rssBridgeHostname
+          cyberchefHostname
         ];
         group = config.services.nginx.group;
         reloadServices = [ "nginx.service" ];
@@ -329,6 +331,23 @@
               allow 10.10.10.0/24;
               deny all;
             '';
+          };
+          ${cyberchefHostname} = {
+            forceSSL = true;
+            useACMEHost = certificateName;
+            root = "${pkgs.cyberchef}/share/cyberchef";
+            extraConfig = ''
+              add_header X-Content-Type-Options "nosniff" always;
+              add_header Referrer-Policy "same-origin" always;
+              add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+              allow 172.16.25.0/24;
+              allow 192.168.1.0/24;
+              allow 10.10.10.0/24;
+              deny all;
+            '';
+            locations."/" = {
+              tryFiles = "$uri $uri/ /index.html";
+            };
           };
         };
       };
