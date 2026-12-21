@@ -28,8 +28,9 @@
     };
 
     # cloudflared is outbound-only. SSH is restricted to administrator hosts.
-    # Owncast is served over HTTPS on its internal domain; RTMP ingest remains
-    # restricted to OBS-capable workstations.
+    # Owncast and Icecast are served over HTTPS on their internal domains;
+    # RTMP ingest remains restricted to OBS-capable workstations. Icecast binds
+    # only to loopback, so no direct port 8001 rule is needed.
     firewall.extraCommands = ''
       iptables -w -A nixos-fw -p tcp --dport 22 -s 172.16.25.3/32 -j nixos-fw-accept
       iptables -w -A nixos-fw -p tcp --dport 22 -s 192.168.1.6/32 -j nixos-fw-accept

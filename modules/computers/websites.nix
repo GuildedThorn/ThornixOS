@@ -25,9 +25,13 @@
       (
         {
           config,
+          lib,
           pkgs,
           ...
         }:
+        let
+          icecastConfig = config.sops.templates."icecast.xml".path;
+        in
         {
           # Workstation key — without at least one authorized key this
           # headless host has no login path at all (no console passwords,
@@ -76,9 +80,56 @@
             rtmp-port = 1935;
           };
 
+          # Icecast is a separate stream server from GuildedThorn.com's
+          # in-process SOURCE listener, which still owns loopback port 8000.
+          # Keep Icecast on 8001 and let nginx publish it over HTTPS.
+          users.users.icecast = {
+            isSystemUser = true;
+            group = "icecast";
+            description = "Icecast streaming server";
+          };
+          users.groups.icecast = { };
+
+          systemd.tmpfiles.rules = [
+            "d /var/lib/icecast 0750 icecast icecast -"
+          ];
+
+          services.icecast = {
+            enable = true;
+            hostname = "icecast.guildedthorn.arpa";
+            listen.address = "127.0.0.1";
+            listen.port = 8001;
+            admin.user = "admin";
+            # The NixOS module still requires a password option; the unit is
+            # pointed at the rendered sops template below, so this value is
+            # never used for a real connection.
+            admin.password = config.sops.placeholder.icecast_admin_password;
+            extraConfig = ''
+              <mount>
+                <mount-name>/stream.mp3</mount-name>
+                <password>${config.sops.placeholder.icecast_source_password}</password>
+                <public>0</public>
+              </mount>
+            '';
+          };
+
+          # The module now defaults to a dynamic user, which cannot own the
+          # sops-rendered config. Pin it back to a real system user so the
+          # secret file stays readable only by Icecast. The module still
+          # writes its own XML from the options above; replace ExecStart so
+          # Icecast reads the rendered file, the only copy with credentials.
+          systemd.services.icecast.serviceConfig = {
+            DynamicUser = lib.mkForce false;
+            User = "icecast";
+            Group = "icecast";
+            ExecStart = lib.mkForce "${pkgs.icecast}/bin/icecast -c ${icecastConfig}";
+          };
+
           thorn.acme = {
             enable = true;
             domain = "owncast.guildedthorn.arpa";
+            # One internal certificate covers both streaming frontends.
+            extraDomainNames = [ "icecast.guildedthorn.arpa" ];
             group = config.services.nginx.group;
             reloadServices = [ "nginx.service" ];
           };
@@ -109,11 +160,38 @@
                 '';
               };
             };
+            virtualHosts."icecast.guildedthorn.arpa" = {
+              serverName = "icecast.guildedthorn.arpa";
+              forceSSL = true;
+              useACMEHost = "owncast.guildedthorn.arpa";
+              extraConfig = ''
+                add_header Strict-Transport-Security "max-age=31536000" always;
+                add_header X-Content-Type-Options "nosniff" always;
+                add_header X-Frame-Options "SAMEORIGIN" always;
+                add_header Referrer-Policy "same-origin" always;
+                # SOURCE/PUT bodies are a continuous stream, not a bounded upload.
+                client_max_body_size 0;
+              '';
+              locations."/" = {
+                proxyPass = "http://127.0.0.1:8001";
+                extraConfig = ''
+                  proxy_buffering off;
+                  proxy_request_buffering off;
+                  proxy_read_timeout 300s;
+                '';
+              };
+            };
           };
 
           systemd.services.nginx = {
-            wants = [ "owncast.service" ];
-            after = [ "owncast.service" ];
+            wants = [
+              "owncast.service"
+              "icecast.service"
+            ];
+            after = [
+              "owncast.service"
+              "icecast.service"
+            ];
           };
 
           thorn.backup = {

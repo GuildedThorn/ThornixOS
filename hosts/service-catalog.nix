@@ -449,6 +449,23 @@
     ];
   }
   {
+    id = "icecast";
+    name = "Icecast";
+    role = "Audio streaming";
+    host = "websites";
+    inventoryHost = "websites";
+    probeUrl = "https://icecast.guildedthorn.arpa/status-json.xsl";
+    launchUrl = "https://icecast.guildedthorn.arpa/";
+    icon = "mdi:audio-variant";
+    aliases = [
+      "icecast"
+      "radio"
+      "audio stream"
+      "audio streaming"
+      "streaming"
+    ];
+  }
+  {
     id = "loom";
     name = "Loom";
     role = "n8n automation";
