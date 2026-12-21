@@ -41,6 +41,55 @@ let
   ];
   feedServiceArguments = lib.concatStringsSep " " feedServices;
 
+  # gvm-libs 23.16 introduced a hard-coded 32-second OSP connection timeout.
+  # On this host ospd-openvas needs minutes to answer gvmd's first get_vts
+  # request after a feed refresh, so gvmd aborts every attempt after ~32 s and
+  # retries forever. The database never learns the new VT version, PostgreSQL
+  # is rewritten continuously, and ospd accumulates abandoned requests until
+  # the kernel OOM killer ends the stack. Keep the current gvmd (database
+  # revision 283) but load the pre-timeout libgvm_osp from gvmd 26.43.0, which
+  # still uses gvm-libs 23.15.0. Remove this once upstream makes the timeout
+  # configurable or ospd reliably answers within the default limit.
+  ospCompatVersion = "23.15.0";
+  ospCompatImage = "ghcr.io/greenbone/gvmd:26.43.0";
+  ospCompatDirectory = "${stateDirectory}/osp-compat";
+  ospCompatLibrary = "${ospCompatDirectory}/libgvm_osp.so.${ospCompatVersion}";
+  # sha256 of /usr/local/lib/libgvm_osp.so.23.15.0 in that image.
+  ospCompatSha256 = "726df37801853c37dd5028cfc7973cdefa1e0ff25b2687db5ae58a19d805903b";
+
+  prepareOspCompat = pkgs.writeShellScript "sieve-greenbone-osp-compat" ''
+    set -o errexit -o nounset -o pipefail
+
+    library=${lib.escapeShellArg ospCompatLibrary}
+    expected=${lib.escapeShellArg ospCompatSha256}
+
+    if [[ -f "$library" ]] \
+      && [[ "$(${pkgs.coreutils}/bin/sha256sum "$library" | ${pkgs.coreutils}/bin/cut -d ' ' -f 1)" == "$expected" ]]; then
+      exit 0
+    fi
+
+    ${pkgs.coreutils}/bin/mkdir -p ${lib.escapeShellArg ospCompatDirectory}
+    temporary=$(${pkgs.coreutils}/bin/mktemp -d)
+    container="sieve-osp-compat-$$"
+    trap '${pkgs.docker}/bin/docker rm -f "$container" >/dev/null 2>&1 || true; ${pkgs.coreutils}/bin/rm -rf "$temporary"' EXIT
+
+    echo "Extracting the pre-timeout OSP library from ${ospCompatImage}" >&2
+    ${pkgs.docker}/bin/docker pull ${lib.escapeShellArg ospCompatImage}
+    ${pkgs.docker}/bin/docker create --name "$container" ${lib.escapeShellArg ospCompatImage} >/dev/null
+    ${pkgs.docker}/bin/docker cp \
+      "$container:/usr/local/lib/libgvm_osp.so.${ospCompatVersion}" \
+      "$temporary/libgvm_osp.so.${ospCompatVersion}"
+
+    actual=$(${pkgs.coreutils}/bin/sha256sum "$temporary/libgvm_osp.so.${ospCompatVersion}" | ${pkgs.coreutils}/bin/cut -d ' ' -f 1)
+    if [[ "$actual" != "$expected" ]]; then
+      echo "error: unexpected OSP compatibility library digest: $actual" >&2
+      exit 1
+    fi
+
+    ${pkgs.coreutils}/bin/install -m 0444 \
+      "$temporary/libgvm_osp.so.${ospCompatVersion}" "$library"
+  '';
+
   composeCheck = stack.check;
 
   stackStart = stack.start;
@@ -209,6 +258,7 @@ in
 
   systemd.tmpfiles.rules = [
     "d /var/backup/sieve 0700 root root -"
+    "d ${ospCompatDirectory} 0755 root root -"
   ];
 
   virtualisation.docker = {
@@ -249,14 +299,40 @@ in
   };
 
   systemd.services = {
+    sieve-greenbone-osp-compat = {
+      description = "Extract the pre-timeout OSP library for Sieve gvmd";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      requires = [ "docker.service" ];
+      before = [ "sieve-greenbone.service" ];
+      after = [
+        "docker.service"
+        "network-online.target"
+      ];
+      restartTriggers = [ prepareOspCompat ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = prepareOspCompat;
+        Restart = "on-failure";
+        RestartSec = "30s";
+        # A cold pull of the compatibility image is the only slow path.
+        TimeoutStartSec = "20min";
+      };
+    };
+
     sieve-greenbone = {
       description = "Sieve Greenbone Community Edition stack";
       wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
-      requires = [ "docker.service" ];
+      requires = [
+        "docker.service"
+        "sieve-greenbone-osp-compat.service"
+      ];
       after = [
         "docker.service"
         "network-online.target"
+        "sieve-greenbone-osp-compat.service"
       ];
       unitConfig = {
         StartLimitBurst = 3;
