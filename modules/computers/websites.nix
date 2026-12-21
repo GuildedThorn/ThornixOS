@@ -14,6 +14,7 @@
       config.nixos.modules.services-clamav
       config.nixos.modules.services-crowdsec
       config.nixos.modules.services-suricata
+      config.nixos.modules.services-thorncloud-acme
 
       inputs.guildedthorn-com.nixosModules.default
 
@@ -68,11 +69,51 @@
 
           services.owncast = {
             enable = true;
-            # cloudflared still reaches this locally; the firewall admits
-            # direct HTTP only from the SOC for independent health probing.
-            listen = "0.0.0.0";
+            # Nginx terminates TLS for owncast.guildedthorn.arpa and forwards
+            # locally; cloudflared on this host can still reach the loopback.
+            listen = "127.0.0.1";
             port = 8090;
             rtmp-port = 1935;
+          };
+
+          thorn.acme = {
+            enable = true;
+            domain = "owncast.guildedthorn.arpa";
+            group = config.services.nginx.group;
+            reloadServices = [ "nginx.service" ];
+          };
+
+          services.nginx = {
+            enable = true;
+            recommendedGzipSettings = true;
+            recommendedProxySettings = true;
+            recommendedTlsSettings = true;
+            virtualHosts."owncast.guildedthorn.arpa" = {
+              serverName = "owncast.guildedthorn.arpa";
+              forceSSL = true;
+              useACMEHost = "owncast.guildedthorn.arpa";
+              extraConfig = ''
+                add_header Strict-Transport-Security "max-age=31536000" always;
+                add_header X-Content-Type-Options "nosniff" always;
+                add_header X-Frame-Options "SAMEORIGIN" always;
+                add_header Referrer-Policy "same-origin" always;
+                client_max_body_size 20m;
+              '';
+              locations."/" = {
+                proxyPass = "http://127.0.0.1:8090";
+                proxyWebsockets = true;
+                extraConfig = ''
+                  proxy_buffering off;
+                  proxy_request_buffering off;
+                  proxy_read_timeout 300s;
+                '';
+              };
+            };
+          };
+
+          systemd.services.nginx = {
+            wants = [ "owncast.service" ];
+            after = [ "owncast.service" ];
           };
 
           thorn.backup = {

@@ -438,8 +438,8 @@
     role = "Self-hosted live streaming";
     host = "websites";
     inventoryHost = "websites";
-    probeUrl = "http://172.16.25.50:8090/api/status";
-    launchUrl = "http://172.16.25.50:8090/";
+    probeUrl = "https://owncast.guildedthorn.arpa/api/status";
+    launchUrl = "https://owncast.guildedthorn.arpa/";
     icon = "mdi:broadcast";
     aliases = [
       "owncast"

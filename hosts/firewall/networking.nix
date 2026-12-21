@@ -114,7 +114,9 @@ in
         iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.3 tcp dport 8006 accept
         iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.4 tcp dport { 8920, 30008, 30041, 30304 } accept
         iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.4 tcp dport 2049 accept
-        iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.50 tcp dport 8090 accept
+        # owncast is now served via nginx on owncast.guildedthorn.arpa (port 443);
+        # the old port 8090 direct access rule has been removed.
+        # iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.50 tcp dport 8090 accept
         iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.51 tcp dport { 3000, 3100, 9090 } accept
         iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.53 tcp dport 80 accept
         iifname "lan" ether saddr d8:bb:c1:13:9e:4a ip saddr 192.168.1.6 ip daddr 172.16.25.57 tcp dport 8000 accept
@@ -122,7 +124,9 @@ in
         iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.0/24 tcp dport { 22, 443 } accept
         iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.3 tcp dport 8006 accept
         iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.4 tcp dport { 30304, 8920 } accept
-        iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.50 tcp dport 8090 accept
+        # owncast is now served via nginx on owncast.guildedthorn.arpa (port 443);
+        # the old port 8090 direct access rule has been removed.
+        # iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.50 tcp dport 8090 accept
         iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.51 tcp dport { 3000, 3100, 9090 } accept
         iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.53 tcp dport 80 accept
         iifname "lan" ether saddr 64:bc:58:4f:db:9d ip saddr 192.168.1.74 ip daddr 172.16.25.57 tcp dport 8000 accept
@@ -443,6 +447,7 @@ in
         ''"feeds.guildedthorn.arpa. A 172.16.25.67"''
         ''"rss-bridge.guildedthorn.arpa. A 172.16.25.67"''
         ''"cyberchef.guildedthorn.arpa. A 172.16.25.67"''
+        ''"owncast.guildedthorn.arpa. A 172.16.25.50"''
         ''"_dns.resolver.arpa. 3600 IN SVCB 1 resolver.guildedthorn.arpa. alpn=h2 dohpath=/dns-query{?dns}"''
         ''"_dns.resolver.arpa. 3600 IN SVCB 2 resolver2.guildedthorn.arpa. alpn=h2 dohpath=/dns-query{?dns}"''
         ''"firewall.guildedthorn.arpa. A 192.168.1.1"''
