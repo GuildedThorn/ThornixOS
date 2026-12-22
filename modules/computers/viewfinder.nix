@@ -28,6 +28,8 @@
       config.nixos.modules.services-ssh
       config.nixos.modules.services-zeek
 
+      config.nixos.modules.thorn-glance
+
       config.nixos.modules.hardware-viewfinder
       ../../hosts/viewfinder/disko.nix
       ../../hosts/viewfinder/flare-lab.nix

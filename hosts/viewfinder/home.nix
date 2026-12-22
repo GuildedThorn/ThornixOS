@@ -9,6 +9,7 @@
   thorn.programs.nixcord.enable = true;
   thorn.programs.ghostty.enable = true;
   thorn.programs.firefox.enable = true;
+  thorn.programs.firefox.glanceHomepage = true;
   thorn.programs.claude-code.enable = true;
 
   wayland.windowManager.hyprland.settings = {

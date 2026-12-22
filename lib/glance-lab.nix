@@ -178,6 +178,365 @@ let
     (link "Wikipedia" "https://en.wikipedia.org/")
     (link "Internet Archive" "https://archive.org/")
   ];
+
+  personalPages = [
+    {
+      name = "Home";
+      columns = [
+        (small [
+          {
+            type = "clock";
+            hour-format = "12h";
+            timezones = [
+              {
+                timezone = "UTC";
+                label = "UTC";
+              }
+              {
+                timezone = "America/Los_Angeles";
+                label = "Pacific";
+              }
+              {
+                timezone = "Europe/London";
+                label = "London";
+              }
+            ];
+          }
+          {
+            type = "weather";
+            location = "Alsip";
+            units = "imperial";
+          }
+          {
+            type = "calendar";
+            first-day-of-week = "sunday";
+          }
+        ])
+        (full [
+          {
+            type = "search";
+            search-engine = "duckduckgo";
+            new-tab = true;
+            autofocus = true;
+            bangs = [
+              {
+                title = "YouTube";
+                shortcut = "!yt";
+                url = "https://www.youtube.com/results?search_query={QUERY}";
+              }
+              {
+                title = "GitHub";
+                shortcut = "!gh";
+                url = "https://github.com/search?q={QUERY}&type=repositories";
+              }
+              {
+                title = "Nix Packages";
+                shortcut = "!np";
+                url = "https://search.nixos.org/packages?channel=unstable&query={QUERY}";
+              }
+              {
+                title = "NixOS Options";
+                shortcut = "!no";
+                url = "https://search.nixos.org/options?channel=unstable&query={QUERY}";
+              }
+              {
+                title = "Home Manager Options";
+                shortcut = "!hm";
+                url = "https://home-manager-options.extranix.com/?query={QUERY}&release=master";
+              }
+              {
+                title = "Nix Wiki";
+                shortcut = "!nw";
+                url = "https://wiki.nixos.org/w/index.php?search={QUERY}";
+              }
+              {
+                title = "Steam";
+                shortcut = "!steam";
+                url = "https://store.steampowered.com/search/?term={QUERY}";
+              }
+              {
+                title = "Amazon";
+                shortcut = "!amazon";
+                url = "https://www.amazon.com/s?k={QUERY}";
+              }
+              {
+                title = "Reddit";
+                shortcut = "!rd";
+                url = "https://www.reddit.com/search?q={QUERY}";
+              }
+              {
+                title = "FlightAware";
+                shortcut = "!fa";
+                url = "https://www.flightaware.com/live/flight/{QUERY}";
+              }
+            ];
+          }
+          {
+            type = "group";
+            widgets = [
+              {
+                type = "reddit";
+                subreddit = "selfhosted";
+                show-thumbnails = true;
+                collapse-after = 6;
+              }
+              {
+                type = "reddit";
+                subreddit = "homelab";
+                show-thumbnails = true;
+                collapse-after = 6;
+              }
+              {
+                type = "reddit";
+                subreddit = "nixos";
+                show-thumbnails = true;
+                collapse-after = 6;
+              }
+            ];
+          }
+          {
+            type = "videos";
+            title = "Watch";
+            style = "grid-cards";
+            collapse-after-rows = 2;
+            channels = [
+              "UCa6eh7gCkpPo5XXUDfygQQA" # IronicBadger
+              "UClcE-kVhqyiHCcjYwcpfj9w" # LiveOverflow / placeholder? keep existing
+            ];
+          }
+        ])
+        (small [
+          {
+            type = "markets";
+            markets = [
+              {
+                symbol = "SPY";
+                name = "S&P 500";
+                chart-link = "https://www.tradingview.com/chart/?symbol=AMEX%3AVOO";
+              }
+              {
+                symbol = "QQQ";
+                name = "NASDAQ 100";
+                chart-link = "https://www.tradingview.com/chart/?symbol=NASDAQ%3AQQQ";
+              }
+              {
+                symbol = "NVDA";
+                name = "NVIDIA";
+                chart-link = "https://www.tradingview.com/chart/?symbol=NVDA";
+              }
+              {
+                symbol = "PTLO";
+                name = "Portillos";
+                chart-link = "https://www.tradingview.com/chart/?symbol=PTLO";
+              }
+              {
+                symbol = "BTC-USD";
+                name = "Bitcoin";
+                chart-link = "https://www.tradingview.com/chart/?symbol=BITSTAMP%3ABTCUSD";
+              }
+            ];
+          }
+          (bookmarks "Quick links" [
+            (link "ThornixOS repo" "https://github.com/GuildedThorn/ThornixOS")
+            (link "NixOS status" "https://status.nixos.org/")
+            (link "Nixpkgs PR tracker" "https://nixpk.gs/pr-tracker.html")
+            (link "CyberChef" "https://cyberchef.guildedthorn.arpa/")
+          ])
+        ])
+      ];
+    }
+    {
+      name = "Feeds";
+      columns = [
+        (full [
+          {
+            type = "group";
+            widgets = [
+              {
+                type = "hacker-news";
+                limit = 15;
+                collapse-after = 8;
+              }
+              {
+                type = "lobsters";
+                limit = 15;
+                collapse-after = 8;
+                tags = [
+                  "nix"
+                  "linux"
+                  "security"
+                  "go"
+                  "rust"
+                  "performance"
+                ];
+              }
+            ];
+          }
+          {
+            type = "rss";
+            title = "Tech & Homelab";
+            style = "detailed-list";
+            limit = 15;
+            collapse-after = 8;
+            cache = "30m";
+            feeds = [
+              {
+                url = "https://hnrss.org/frontpage";
+                title = "Hacker News";
+              }
+              {
+                url = "https://www.theverge.com/rss/index.xml";
+                title = "The Verge";
+              }
+              {
+                url = "https://arstechnica.com/feed/";
+                title = "Ars Technica";
+              }
+              {
+                url = "https://selfh.st/rss/";
+                title = "selfh.st";
+              }
+              {
+                url = "https://blog.cloudflare.com/rss/";
+                title = "Cloudflare Blog";
+              }
+            ];
+          }
+        ])
+        (small [
+          {
+            type = "rss";
+            title = "Nix ecosystem";
+            limit = 10;
+            collapse-after = 6;
+            cache = "1h";
+            feeds = [
+              {
+                url = "https://nixos.org/blog/announcements-rss.xml";
+                title = "NixOS Announcements";
+              }
+              {
+                url = "https://discourse.nixos.org/latest.rss";
+                title = "NixOS Discourse";
+              }
+              {
+                url = "https://weekly.nixos.org/feeds/all.rss.xml";
+                title = "NixOS Weekly";
+              }
+            ];
+          }
+          {
+            type = "releases";
+            title = "Tracked releases";
+            show-source-icon = true;
+            collapse-after = 8;
+            cache = "6h";
+            repositories = [
+              "glanceapp/glance"
+              "NixOS/nixpkgs"
+              "nix-community/home-manager"
+              "hyprwm/Hyprland"
+            ];
+          }
+          {
+            type = "rss";
+            title = "Security";
+            limit = 10;
+            collapse-after = 6;
+            cache = "1h";
+            feeds = [
+              {
+                url = "https://krebsonsecurity.com/feed/";
+                title = "Krebs on Security";
+              }
+              {
+                url = "https://www.bleepingcomputer.com/feed/";
+                title = "BleepingComputer";
+              }
+              {
+                url = "https://feeds.feedburner.com/TheHackersNews";
+                title = "The Hacker News";
+              }
+            ];
+          }
+        ])
+      ];
+    }
+    {
+      name = "Videos";
+      columns = [
+        (full [
+          {
+            type = "videos";
+            channels = [
+              "UCa6eh7gCkpPo5XXUDfygQQA"
+              "UClcE-kVhqyiHCcjYwcpfj9w"
+            ];
+          }
+          {
+            type = "twitch-channels";
+            channels = [
+              "s1ren_official"
+            ];
+          }
+        ])
+      ];
+    }
+    {
+      name = "Gaming";
+      columns = [
+        (small [
+          {
+            type = "twitch-top-games";
+            limit = 20;
+            collapse-after = 13;
+            exclude = [
+              "just-chatting"
+              "pools-hot-tubs-and-beaches"
+              "music"
+              "art"
+              "asmr"
+            ];
+          }
+        ])
+        (full [
+          {
+            type = "group";
+            widgets = [
+              {
+                type = "reddit";
+                show-thumbnails = true;
+                subreddit = "pcgaming";
+              }
+              {
+                type = "reddit";
+                subreddit = "games";
+              }
+            ];
+          }
+          {
+            type = "videos";
+            style = "grid-cards";
+            collapse-after-rows = 3;
+            channels = [
+              "UCNvzD7Z-g64bPXxGzaQaa4g" # gameranx
+              "UCZ7AeeVbyslLM_8-nVy2B8Q" # Skill Up
+              "UCHDxYLv8iovIbhrfl16CNyg" # GameLinked
+              "UC9PBzalIcEQCsiIkq36PyUA" # Digi
+            ];
+          }
+        ])
+        (small [
+          {
+            type = "reddit";
+            subreddit = "gamingnews";
+            limit = 7;
+            style = "vertical-cards";
+          }
+        ])
+      ];
+    }
+  ];
 in
 {
   inherit
@@ -217,7 +576,7 @@ in
     logo-url = "/assets/thornix.svg";
     favicon-url = "/assets/thornix.svg";
   };
-  pages = [
+  pages = personalPages ++ [
     {
       name = "Local";
       columns = [
@@ -329,6 +688,19 @@ in
         (small [
           dashboardLinks
           graniteLinks
+          (bookmarks "Observability" (
+            [
+              (link "Grafana · home" "https://soc.guildedthorn.arpa:3000/")
+              (link "Prometheus targets / metrics" "https://soc.guildedthorn.arpa:3000/d/service-health")
+              (link "Loki · logs" "https://soc.guildedthorn.arpa:3000/explore")
+              (link "Alert rules" "https://soc.guildedthorn.arpa:3000/alerting/list")
+            ]
+            ++ serviceLinks [
+              "loki"
+              "prometheus"
+              "soc"
+            ]
+          ))
           notice
         ])
         (full [
@@ -340,15 +712,19 @@ in
             "anvil"
             "resolver-primary"
             "resolver-secondary"
+            "pixie"
             "vault"
+            "courier"
           ]))
           (monitor "Development and automation" (services [
             "forge"
             "loom"
+            "ephemeris"
             "herald"
             "searxng"
             "miniflux"
             "rss-bridge"
+            "cyberchef"
             "casita"
           ]))
           {
@@ -357,6 +733,10 @@ in
             cache = "2m";
             sites = mediaSites;
           }
+          (monitor "Storage and data" (services [
+            "nix-cache"
+            "seaweedfs"
+          ]))
           (monitor "Security operations" (services [
             "soc"
             "casebook"
@@ -379,8 +759,14 @@ in
             "ollama"
             "kokoro"
             "owncast"
+            "icecast"
             "guildedthorn"
             "thornflix"
+          ]))
+          (bookmarks "Network & boot" (serviceLinks [
+            "pixie"
+            "resolver-primary"
+            "resolver-secondary"
           ]))
         ])
       ];
@@ -399,6 +785,16 @@ in
             (link "Nix packages" "https://search.nixos.org/packages?channel=unstable")
             (link "NixOS options" "https://search.nixos.org/options?channel=unstable")
             (link "Home Manager options" "https://nix-community.github.io/home-manager/options.xhtml")
+            (link "Noogle (Nix function search)" "https://noogle.dev/")
+            (link "Nixpkgs PR tracker" "https://nixpk.gs/pr-tracker.html")
+            (link "NixOS status" "https://status.nixos.org/")
+          ])
+          (bookmarks "Nix references" [
+            (link "Nixpkgs manual" "https://nixos.org/manual/nixpkgs/unstable/")
+            (link "NixOS manual" "https://nixos.org/manual/nixos/unstable/")
+            (link "nix.dev" "https://nix.dev/")
+            (link "Flake-parts docs" "https://flake.parts/")
+            (link "Nix language reference" "https://nix.dev/manual/nix/latest/language/")
           ])
           dashboardLinks
         ])
@@ -411,6 +807,15 @@ in
             issues-limit = 5;
             commits-limit = 8;
           }
+          {
+            type = "html";
+            title = "CI / deploy loop";
+            source = ''
+              <p>Push to <code>main</code> → Hydra evaluates the jobset → production branch promoted after checks.</p>
+              <p class="margin-top-15">Validate locally: <code>nix fmt</code> · <code>bash scripts/check-fleet</code> · affected-host dry builds.</p>
+              <p class="margin-top-15"><a class="color-primary" href="https://github.com/GuildedThorn/ThornixOS/actions">GitHub Actions →</a> · <a class="color-primary" href="https://forge.guildedthorn.arpa/jobset/thornixos/main">Hydra jobset →</a></p>
+            '';
+          }
         ])
         (small [
           {
@@ -418,7 +823,7 @@ in
             title = "Lab upstreams";
             cache = "12h";
             show-source-icon = true;
-            collapse-after = 6;
+            collapse-after = 8;
             repositories = [
               "glanceapp/glance"
               "immich-app/immich"
@@ -426,6 +831,10 @@ in
               "goauthentik/authentik"
               "n8n-io/n8n"
               "netbox-community/netbox"
+              "grafana/grafana"
+              "prometheus/prometheus"
+              "dani-garcia/vaultwarden"
+              "StalwartLabs/stalwart"
             ];
           }
           {
@@ -451,6 +860,8 @@ in
           (bookmarks "Photos and playback" [
             (link "Immich · photo library" "https://immich.guildedthorn.arpa/")
             (link "Jellyfin · media library" "https://jellyfin.guildedthorn.arpa/")
+            (link "MusicGrabber" "https://musicgrabber.guildedthorn.arpa/")
+            (link "Live Sports (configure)" "https://livesports.guildedthorn.arpa/configure")
             (link "Seerr · requests" "https://seerr.guildedthorn.arpa/")
           ])
           (bookmarks "Library management" [
