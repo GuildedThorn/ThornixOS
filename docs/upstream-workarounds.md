@@ -36,6 +36,7 @@ before activating the application update.
 | Wyoming Kokoro | Kokoro's Python library is packaged; the local Wyoming protocol server and voice routing are separate functionality. |
 | Hashtopolis | No matching agent/server package or module was found in the locked source. Keep agent packaging, CA handling, secret bootstrap, and the container deployment. |
 | TheHive, OpenCTI, Greenbone, OpenCanary | No matching full service modules were found in the locked source. Individual dependencies such as greenbone-feed-sync do not replace the complete stacks. |
+| OP25 | P25 trunking is not packaged in the locked source, and GNU Radio only supplies the DSP framework. `packages/op25.nix` pins the upstream `gr310` branch, patches the CMake policy lines, and installs the Python apps the upstream build omits. |
 | Zeek sensor | Zeek is packaged, but no matching NixOS service module was found in the locked source. Capture policy, private CA handling, and topology export remain local integration. |
 | Reposilite external storage | The upstream module still creates a StateDirectory only for direct children of `/var/lib`. Granite's ZFS path needs explicit directory creation and write access. |
 | nixos-anywhere SSH patch | Upstream still places disabled host-key checking before caller-provided SSH options. Keep the patch until upstream supports strict known-host handling without conflicting defaults. |
