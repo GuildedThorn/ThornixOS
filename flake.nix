@@ -141,6 +141,11 @@
 
     nix-flatpak.url = "github:gmodena/nix-flatpak/";
 
+    nixcord = {
+      url = "github:4evy/nixcord";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Source locks for OpenCode's Python integrations. Their own uv.lock files
     # are exported during the Nix build, so both the top-level tools and every
     # transitive Python dependency stay reproducible.

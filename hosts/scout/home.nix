@@ -12,7 +12,7 @@
       thorn.desktop.rice.enable = true;
       thorn.desktop.wallpaper.enable = true;
       thorn.programs.asciinema.enable = true;
-      thorn.programs.vesktop.enable = true;
+      thorn.programs.nixcord.enable = true;
       thorn.programs.firefox.enable = true;
       thorn.programs.firefox.glanceHomepage = true;
       thorn.programs.ghostty.enable = true;

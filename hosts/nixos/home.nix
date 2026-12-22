@@ -45,7 +45,7 @@ in
       thorn.desktop.wallpaper.enable = true;
       thorn.desktop.crt.enable = true;
       thorn.programs.asciinema.enable = true;
-      thorn.programs.vesktop.enable = true;
+      thorn.programs.nixcord.enable = true;
       thorn.programs.firefox.enable = true;
       thorn.programs.firefox.glanceHomepage = true;
       thorn.programs.firefox.searxngDefault = true;
