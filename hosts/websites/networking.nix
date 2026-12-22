@@ -38,9 +38,6 @@
       iptables -w -A nixos-fw -p tcp --dport 443 -s 172.16.25.0/24 -j nixos-fw-accept
       iptables -w -A nixos-fw -p tcp --dport 443 -s 192.168.1.0/24 -j nixos-fw-accept
       iptables -w -A nixos-fw -p tcp --dport 443 -s 10.10.10.0/24 -j nixos-fw-accept
-      iptables -w -A nixos-fw -p tcp --dport 1935 -s 192.168.1.6/32 -j nixos-fw-accept
-      iptables -w -A nixos-fw -p tcp --dport 1935 -s 192.168.1.74/32 -j nixos-fw-accept
-      iptables -w -A nixos-fw -p tcp --dport 1935 -s 10.10.10.4/32 -j nixos-fw-accept
     '';
 
   };

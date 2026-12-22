@@ -73,9 +73,10 @@
 
           services.owncast = {
             enable = true;
-            # Nginx terminates TLS for owncast.guildedthorn.arpa and forwards
-            # locally; cloudflared on this host can still reach the loopback.
-            listen = "127.0.0.1";
+            openFirewall = true;
+            # Bind to all interfaces so RTMP is accessible from LAN,
+            # and nginx/CF tunnel can still reach the web GUI locally.
+            listen = "0.0.0.0";
             port = 8090;
             rtmp-port = 1935;
           };
