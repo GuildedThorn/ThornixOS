@@ -307,7 +307,4 @@
   };
 
   security.pam.services.sudo.u2fAuth = true;
-
-  # ThornCloud CA chain (leaf + intermediate) for hashtopolis.guildedthorn.arpa
-  environment.etc."ssl/certs/thorncloud-ca-chain.crt".source = ./hashtopolis-ca-bundle.crt;
 }

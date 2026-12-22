@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   nixos.modules.services-hashtopolis-agent =
     {
@@ -11,6 +12,12 @@
 
       stateDirectory = "/var/lib/hashtopolis-agent";
       secretName = "hashtopolis_agent_voucher";
+
+      # Public chain (issuing intermediate plus server certificate) for
+      # hashtopolis.guildedthorn.arpa. Every host running an agent needs it to
+      # verify the server, so it is installed by this module rather than by the
+      # host that happens to run the Hashtopolis server.
+      caChain = "${inputs.self}/certs/hashtopolis-ca-chain.crt";
 
       # Upstream ships a zip of __main__.py plus the htpclient package and has
       # no build metadata, so declare the package here and run the entrypoint
@@ -209,6 +216,8 @@
           # Create combined CA bundle with system certs + ThornCloud chain
           "d /run/hashtopolis-agent-ca 0755 root root -"
         ];
+
+        environment.etc."ssl/certs/thorncloud-ca-chain.crt".source = caChain;
 
         systemd.services.hashtopolis-agent-ca = {
           description = "Create combined CA bundle for Hashtopolis agent";
