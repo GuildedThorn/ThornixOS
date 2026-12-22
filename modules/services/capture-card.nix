@@ -25,6 +25,7 @@
           poll_interval=${toString cfg.pollIntervalSeconds}
           output_name=${lib.escapeShellArg cfg.headlessOutput}
           output_mode=${lib.escapeShellArg cfg.headlessMode}
+          output_position=${lib.escapeShellArg cfg.headlessPosition}
           output_scale=${toString cfg.headlessScale}
           window_title=${lib.escapeShellArg cfg.windowTitle}
 
@@ -77,8 +78,14 @@
             # config reload, which happens before this service creates the
             # output. Without setting the mode here, every fresh boot leaves a
             # half resolution share source with the fullscreen window cropped
-            # to its top left corner.
-            hyprctl eval "hl.monitor({ output = '$output_name', mode = '$output_mode', scale = $output_scale })" >/dev/null 2>&1
+            # to its top left corner. The position has the same problem: until
+            # it is set the output lands at the origin, on top of a physical
+            # monitor, and the pointer can enter it.
+            position_arg=""
+            if [[ -n $output_position ]]; then
+              position_arg=", position = '$output_position'"
+            fi
+            hyprctl eval "hl.monitor({ output = '$output_name', mode = '$output_mode', scale = $output_scale$position_arg })" >/dev/null 2>&1
             # hyprctl reports the mode as "<width>x<height>@<refresh>", so
             # compare the resolution only and let the refresh rate vary.
             want=$(cut -d@ -f1 <<<"$output_mode")
@@ -236,6 +243,21 @@
           description = ''
             Scale set on the headless output when the preview starts, applied
             together with {option}`headlessMode`.
+          '';
+        };
+
+        headlessPosition = lib.mkOption {
+          type = lib.types.str;
+          default = "";
+          example = "4040x0";
+          description = ''
+            Position of the headless output in the compositor layout, applied
+            together with {option}`headlessMode`. Set this to a coordinate
+            separated from the physical outputs: a freshly created headless
+            output does not inherit the position from the Hyprland monitor rule
+            until the next config reload, so without it the output sits at the
+            origin and the pointer can reach it. Leave empty to let the
+            compositor place it.
           '';
         };
 

@@ -17,7 +17,6 @@
       modDirVersion = kernel.modDirVersion;
       version = lib.fileContents "${sc0710Src}/version";
 
-      # choose between proprietary nvidia mod or open output
       nvidiaKernelModules =
         if config.hardware.nvidia.open or false then
           kernelPackages.nvidia_x11.open

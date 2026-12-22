@@ -62,7 +62,14 @@ in
   # regions. So the card is surfaced as an mpv window and that window is
   # what gets shared. It is drawn on a headless output, so it is never
   # visible on either display.
-  thorn.captureCard.enable = true;
+  thorn.captureCard = {
+    enable = true;
+    # 200px past the right edge of the two physical 1080p outputs, which end at
+    # x=3840. The monitor rule in hosts/viewfinder/home.nix declares the same
+    # position; this one covers the output creation at service start, before
+    # any config reload.
+    headlessPosition = "4040x0";
+  };
 
   nixpkgs.overlays = [
     (final: prev: {
