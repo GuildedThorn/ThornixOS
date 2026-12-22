@@ -161,6 +161,19 @@
         mangohud = prev.mangohud.overrideAttrs (old: {
           patches = lib.unique (old.patches or [ ]);
         });
+
+        # PipeWire 1.6.8 fails to build against libcamera 0.8; backport the
+        # 1.6.12 libcamera 0.8 compatibility fix until nixpkgs carries it.
+        # Nixpkgs >= 1.6.11 already includes the equivalent fix.
+        pipewire =
+          if lib.versionOlder prev.pipewire.version "1.6.11" then
+            prev.pipewire.overrideAttrs (old: {
+              patches = (old.patches or [ ]) ++ [
+                ../../modules/services/patches/pipewire-1.6.8-libcamera-0.8.patch
+              ];
+            })
+          else
+            prev.pipewire;
       })
     ];
 

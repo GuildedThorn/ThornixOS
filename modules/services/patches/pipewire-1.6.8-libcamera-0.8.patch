@@ -1,0 +1,61 @@
+Backport libcamera 0.8 compatibility from PipeWire 1.6.12.
+Adjusts the libcamera SPA plugin for libcamera 0.8, which removed
+libcamera::Span in favour of std::span and renamed the Location enums.
+
+Upstream: https://gitlab.freedesktop.org/pipewire/pipewire/-/commit/d7461789a0ecd89808e2b53eb0bbc71efe506947
+
+--- a/spa/plugins/libcamera/libcamera-source.cpp
++++ b/spa/plugins/libcamera/libcamera-source.cpp
+@@ -8,6 +8,7 @@
+ #include <cstddef>
+ #include <limits>
+ #include <optional>
++#include <span>
+ #include <type_traits>
+ #include <utility>
+ 
+@@ -303,7 +304,7 @@
+ }
+ 
+ [[nodiscard]]
+-std::size_t count_unique_fds(libcamera::Span<const libcamera::FrameBuffer::Plane> planes)
++std::size_t count_unique_fds(std::span<const libcamera::FrameBuffer::Plane> planes)
+ {
+ 	std::size_t c = 0;
+ 	int fd = -1;
+--- a/spa/plugins/libcamera/libcamera-device.cpp
++++ b/spa/plugins/libcamera/libcamera-device.cpp
+@@ -24,8 +24,11 @@
+ #include "libcamera.h"
+ #include "libcamera-manager.hpp"
+ 
++#include <libcamera/base/span.h>
++
+ #include <libcamera/camera.h>
+ #include <libcamera/property_ids.h>
++#include <libcamera/version.h>
+ 
+ using namespace libcamera;
+ 
+@@ -67,12 +70,21 @@
+ {
+ 	if (auto location = camera.properties().get(properties::Location)) {
+ 		switch (location.value()) {
++#if LIBCAMERA_VERSION_MAJOR > 0 || (LIBCAMERA_VERSION_MAJOR == 0 && LIBCAMERA_VERSION_MINOR >= 8)
++		case properties::LocationFront:
++			return "front";
++		case properties::LocationBack:
++			return "back";
++		case properties::LocationExternal:
++			return "external";
++#else
+ 		case properties::CameraLocationFront:
+ 			return "front";
+ 		case properties::CameraLocationBack:
+ 			return "back";
+ 		case properties::CameraLocationExternal:
+ 			return "external";
++#endif
+ 		}
+ 	}
+ 
