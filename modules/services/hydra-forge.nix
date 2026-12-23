@@ -268,7 +268,18 @@
               "https://channels.nixos.org/"
               "git+https://github.com/"
               "git+https://codeberg.org/"
+              # Aethralis CI: jobsets evaluate flakes from the LAN Forgejo
+              # (git+https fetches need the same allowance as evaluation).
+              "https://forgejo.guildedthorn.arpa/"
+              "git+https://forgejo.guildedthorn.arpa/"
             ];
+            # Aethralis plugin CI runs gradle builds that must reach
+            # reposilite/papermc/mavenCentral at build time, and their
+            # net.aethralis sibling deps are mutable snapshots (no stable
+            # hashes to vendor). Sandboxing off is the price of non-hermetic
+            # JVM CI on this host; NixOS builds are unaffected (fetchers
+            # keep network regardless of the sandbox).
+            sandbox = false;
             # Forge runs 12 vCPU and 32 GiB RAM. Four concurrent four-core
             # builds keep the queue moving without starving the evaluator;
             # daily GC bounds the working set on the 250G builder disk.
