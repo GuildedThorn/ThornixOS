@@ -14,7 +14,12 @@
         inputs.scroll-flake.nixosModules.default
         inputs.sc0710.nixosModules.default
         inputs.nix-flatpak.nixosModules.nix-flatpak
+        inputs.bootvine.nixosModules.default
       ];
+
+      services.bootvine.enable = true;
+      boot.plymouth.enable = lib.mkForce false;
+      stylix.targets.plymouth.enable = lib.mkForce false;
 
       nix.settings = {
         experimental-features = [
