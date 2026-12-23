@@ -31,6 +31,11 @@ in
       # Enable registration for the first account; disable it after setup.
       service.DISABLE_REGISTRATION = true;
 
+      # Webhooks (Hydra CI on forge) must be in the allowlist or Forgejo
+      # refuses to deliver: "deny 'forge.guildedthorn.arpa(172.16.25.61:443)'".
+      # Comma-separated: the ini freeform type rejects lists.
+      webhook.ALLOWED_HOST_LIST = "forge.guildedthorn.arpa";
+
       mailer = {
         ENABLED = true;
         PROTOCOL = "smtp+starttls";
