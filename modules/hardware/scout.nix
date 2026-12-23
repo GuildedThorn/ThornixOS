@@ -24,6 +24,8 @@
       };
       boot.initrd.luks.devices."luks-94a756e8-bc39-41e6-b551-94e13bbb4b41".device =
         "/dev/disk/by-uuid/94a756e8-bc39-41e6-b551-94e13bbb4b41";
+      boot.initrd.luks.devices."luks-2ac28b44-af07-4e07-9ff5-670b09995058".device =
+        "/dev/disk/by-uuid/2ac28b44-af07-4e07-9ff5-670b09995058";
       fileSystems."/boot" = {
         device = "/dev/disk/by-uuid/3515-60CB";
         fsType = "vfat";
