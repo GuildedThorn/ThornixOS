@@ -30,7 +30,7 @@
     proxies:
       velocity:
         enabled: true
-        online-mode: true
+        online-mode: ${lib.boolToString (cfg.velocityOnlineMode or true)}
         secret: __FORWARDING_SECRET__
   '';
 
@@ -72,9 +72,10 @@
         generator: Aethralis-HCF
   '';
 
-  # Whitelist / ops are keyed by Mojang UUID: the Velocity proxy authenticates
-  # players online, so the backend sees each player's real account UUID rather
-  # than an offline-mode name derivation.
+  # Whitelist / ops are keyed by UUID: the backend matches on UUID, not name.
+  # With the proxy online (velocityOnlineMode=true) players present their real
+  # Mojang UUID; in offline-mode testing they present the name-derived offline
+  # UUID, so hosts whitelist both (see hosts/minebox).
   whitelistJson = builtins.toJSON (map (p: { inherit (p) name uuid; }) cfg.whitelist);
 
   opsJson = builtins.toJSON (

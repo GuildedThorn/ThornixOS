@@ -1,10 +1,16 @@
 {
   thorn.mc-hcf.enable = true;
   thorn.mc-hcf.environment = "prod";
+  # Offline-mode UUID entry mirrors mc-lobby (backends match by UUID); drop
+  # it when velocityOnlineMode flips back on.
   thorn.mc-hcf.whitelist = [
     {
       name = "GuildedThorn";
       uuid = "9381854f-3bfc-4fda-9734-0646e021492d";
+    }
+    {
+      name = "GuildedThorn";
+      uuid = "f9ce1539-785a-359c-902e-e3cba57956aa";
     }
   ];
   thorn.mc-hcf.ops = [

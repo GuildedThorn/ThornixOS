@@ -2,12 +2,18 @@
   thorn.mc-lobby.enable = true;
   thorn.mc-lobby.environment = "prod";
   # Offline-mode testing while the premium account E2E is pending: the proxy
-  # accepts offline-auth clients; backends whitelist by name (GuildedThorn).
+  # accepts offline-auth clients; backends whitelist by UUID, so the offline
+  # UUID (md5 "OfflinePlayer:GuildedThorn") is whitelisted alongside the real
+  # one. Drop the offline entry when velocityOnlineMode flips back on.
   thorn.mc-lobby.velocityOnlineMode = false;
   thorn.mc-lobby.whitelist = [
     {
       name = "GuildedThorn";
       uuid = "9381854f-3bfc-4fda-9734-0646e021492d";
+    }
+    {
+      name = "GuildedThorn";
+      uuid = "f9ce1539-785a-359c-902e-e3cba57956aa";
     }
   ];
   thorn.mc-lobby.ops = [
