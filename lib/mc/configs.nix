@@ -61,9 +61,11 @@
     enabled = false
 
     # Default 3000ms: a given address may not re-login inside 3s. Behind the
-    # proxy every player shares the proxy's source address, so the default
+    # proxy all players arrive on the same proxy address, so the default
     # serialises joins network-wide (measured: a 45-bot burst fit ~6 players,
     # kicked "You are logging in too fast"). Zero disables it.
+    # NOTE: no apostrophes in this block — the image builder interpolates it
+    # inside single quotes (see lib/mc/images.nix extraCommands).
     [advanced]
     login-ratelimit = 0
   '';
