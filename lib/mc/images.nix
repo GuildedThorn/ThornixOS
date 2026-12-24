@@ -1,7 +1,7 @@
 # Lobby (Paper backend) and Velocity proxy container images. Tags are
-# content-addressed: any change to baked config, entrypoints, JVM, or server
-# jars yields a new tag, so `kubectl apply` rolls pods even under
-# imagePullPolicy: IfNotPresent.
+# content-addressed: any change to baked config, entrypoints, JVM, server
+# jars, or plugin pins yields a new tag, so `kubectl apply` rolls pods even
+# under imagePullPolicy: IfNotPresent.
 {
   pkgs,
   cfg,
@@ -13,6 +13,46 @@ let
 
   shortHash = s: builtins.substring 0 12 (builtins.hashString "sha256" s);
 
+  # ---- prod plugin pins (reposilite timestamped snapshots) ----
+  # Dev pool cfgs carry no pins: the dev server fetches floating snapshots at
+  # runtime, and its hostPath mount masks /data/plugins anyway. Empty pins
+  # therefore bake nothing and leave the tag unchanged.
+  pluginPins = cfg.pluginPins or { };
+  snapshotVersion = cfg.snapshotVersion or "0.1.0-SNAPSHOT";
+
+  reposilite = import ./reposilite.nix {
+    inherit pkgs;
+    reposiliteUrl = cfg.reposiliteUrl or "https://reposilite.guildedthorn.arpa/private";
+    reposiliteUser = cfg.reposiliteUser or "s";
+    reposilitePassword = cfg.reposilitePassword or "";
+    inherit snapshotVersion;
+  };
+
+  # Bake a pinned jar into the image at data/plugins/<artifact>.jar. Returns
+  # the contents entry plus the pin's identifying hash for the tag.
+  mkPluginContents =
+    artifact:
+    let
+      pin = pluginPins.${artifact} or null;
+      jar = if pin == null then null else reposilite.mkPlugin artifact pin.value pin.sha256;
+    in
+    {
+      contents =
+        if jar == null then
+          [ ]
+        else
+          [
+            (pkgs.runCommand "mc-${artifact}-plugin" { } ''
+              mkdir -p $out/data/plugins
+              cp ${jar} $out/data/plugins/${artifact}.jar
+            '')
+          ];
+      hash = if pin == null then "" else pin.value + pin.sha256;
+    };
+
+  lobbyPlugin = mkPluginContents "aethralis-lobby";
+  velocityPlugin = mkPluginContents "aethralis-velocity";
+
   lobbyTag = "${cfg.environment}-${
     shortHash (
       configs.playerProperties
@@ -23,6 +63,7 @@ let
       + toString pkgs.coreutils
       + pkgs.jdk25.version
       + pkgs.papermc.version
+      + lobbyPlugin.hash
     )
   }";
 
@@ -33,6 +74,7 @@ let
       + toString pkgs.coreutils
       + pkgs.jdk25.version
       + pkgs.velocity.version
+      + velocityPlugin.hash
     )
   }";
 
@@ -54,7 +96,8 @@ let
       pkgs.gnused
       mcJars
       lobbyEntrypoint
-    ];
+    ]
+    ++ lobbyPlugin.contents;
     extraCommands = ''
       mkdir -p ./opt ./data
       printf '%s' '${configs.playerProperties}' > ./opt/server.properties.tmpl
@@ -77,7 +120,8 @@ let
       pkgs.gnused
       mcJars
       proxyEntrypoint
-    ];
+    ]
+    ++ velocityPlugin.contents;
     extraCommands = ''
       mkdir -p ./opt ./data
       printf '%s' '${configs.velocity}' > ./opt/velocity.toml.tmpl

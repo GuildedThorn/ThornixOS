@@ -35,7 +35,11 @@
   '';
 
   # Velocity 4.x config-version 2.9: player forwarding is a top-level mode plus
-  # a separate forwarding.secret file (no [forwarding] section).
+  # a separate forwarding.secret file (no [forwarding] section). The static
+  # `lobby` entry is the fallback path when the Velocity plugin finds no
+  # cluster (dev); in prod the plugin registers dynamic `lobby-<gs>` backends
+  # from Agones allocations instead. `hcf` is the static game-server upstream
+  # the lobby selector and HCF's /lobby command route through.
   velocity = ''
     config-version = "2.9"
     bind = "0.0.0.0:${toString cfg.lobbyPort}"
@@ -44,7 +48,8 @@
     forwarding-secret-file = "forwarding.secret"
 
     [servers]
-    lobby = "mc-lobby.mc.svc.cluster.local:${toString cfg.lobbyPort}"
+    lobby = "mc-lobby.${cfg.namespace}.svc.cluster.local:${toString cfg.lobbyPort}"
+    hcf = "mc-hcf.${cfg.namespace}.svc.cluster.local:${toString cfg.lobbyPort}"
 
     try = ["lobby"]
 
@@ -53,6 +58,17 @@
 
     [query]
     enabled = false
+  '';
+
+  # bukkit.yml for the HCF backend: binds the default world ("world") to the
+  # Aethralis-HCF plugin's chunk generator. Bukkit consults this while loading
+  # the default world — before plugins enable — which is why the plugin loads
+  # at STARTUP (see aethralis-hcf plugin.yml). Only baked into the mc-hcf
+  # image; the lobby and dev images never reference it.
+  bukkitYml = ''
+    worlds:
+      world:
+        generator: Aethralis-HCF
   '';
 
   # Whitelist / ops are keyed by Mojang UUID: the Velocity proxy authenticates

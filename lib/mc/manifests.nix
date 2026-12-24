@@ -1,6 +1,6 @@
-# Kubernetes manifests for the lobby pool and the Velocity proxy. Rendered from
-# the option values plus the content-addressed image tags produced by
-# lib/mc/images.nix.
+# Kubernetes manifests for the lobby fleet, its autoscaler, RBAC, and the
+# Velocity proxy. Rendered from the option values plus the content-addressed
+# image tags produced by lib/mc/images.nix.
 {
   pkgs,
   cfg,
@@ -17,9 +17,82 @@
         app: thornix-mc
   '';
 
+  # Per-namespace Agones RBAC. The Agones chart only wires the agones-sdk
+  # service account into the `default` namespace; every namespace running
+  # GameServers needs its own SA + RoleBinding against the shared ClusterRole
+  # (events + gameservers patch), which the injected SDK sidecar uses to report
+  # state, readiness, and list values. The velocity SA lets the proxy plugin
+  # POST/DELETE GameServerAllocations (the controller resolves them itself).
+  rbac = pkgs.writeText "mc-rbac.yaml" ''
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: agones-sdk
+      namespace: ${cfg.namespace}
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: agones-sdk-access
+      namespace: ${cfg.namespace}
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: agones-sdk
+    subjects:
+      - kind: ServiceAccount
+        name: agones-sdk
+        namespace: ${cfg.namespace}
+    ---
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: mc-velocity
+      namespace: ${cfg.namespace}
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: mc-velocity-allocations
+      namespace: ${cfg.namespace}
+    rules:
+      - apiGroups: ["allocation.agones.dev"]
+        resources: ["gameserverallocations"]
+        verbs: ["create", "delete"]
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: mc-velocity-allocations
+      namespace: ${cfg.namespace}
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: mc-velocity-allocations
+    subjects:
+      - kind: ServiceAccount
+        name: mc-velocity
+        namespace: ${cfg.namespace}
+  '';
+
+  # Agones Fleet: the warm pool of Ready lobbies. The Agones controller injects
+  # the SDK sidecar and hands the pod the agones-sdk service account; the lobby
+  # plugin talks to the sidecar over localhost HTTP (no RCON, no kube API from
+  # the game container).
+  #
+  # health.disabled + TCP readiness probe: the plugin marks the GameServer
+  # Ready via POST /ready once the MC server has loaded — Agones only advances
+  # Scheduled -> Ready on an SDK Ready call, so that call is what makes the
+  # lobby allocatable.
+  #
+  # The `players` list (capacity = one lobby) is the autoscaling signal: the
+  # lobby plugin is its sole writer, the FleetAutoscaler scales from it, and
+  # the Velocity plugin's GameServerAllocation backfills Allocated lobbies via
+  # minAvailable before promoting Ready ones. `scheduling: Packed` bins players
+  # into as few lobbies as possible.
   lobby = pkgs.writeText "mc-lobby.yaml" ''
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: agones.dev/v1
+    kind: Fleet
     metadata:
       name: ${cfg.identity}
       namespace: ${cfg.namespace}
@@ -30,39 +103,69 @@
       selector:
         matchLabels:
           app: ${cfg.identity}
-      strategy:
-        type: RollingUpdate
-        rollingUpdate:
-          maxSurge: 1
-          maxUnavailable: 0
+      scheduling: Packed
       template:
         metadata:
           labels:
             app: ${cfg.identity}
         spec:
-          containers:
-            - name: lobby
-              image: localhost/guildedthorn/mc-lobby:${lobbyTag}
-              imagePullPolicy: IfNotPresent
-              envFrom:
-                - secretRef:
-                    name: mc-secrets
-              ports:
-                - name: game
-                  containerPort: ${toString cfg.lobbyPort}
-                - name: rcon
-                  containerPort: ${toString cfg.rconPort}
-              readinessProbe:
-                tcpSocket:
-                  port: ${toString cfg.lobbyPort}
-                initialDelaySeconds: 15
-                periodSeconds: 10
-              lifecycle:
-                preStop:
-                  exec:
-                    command: ["sh", "-c", "sleep 5"]
+          ports:
+            - name: game
+              containerPort: ${toString cfg.lobbyPort}
+              protocol: TCP
+              portPolicy: Dynamic
+          health:
+            disabled: true
+          lists:
+            players:
+              capacity: ${toString cfg.maxPlayersPerLobby}
+          template:
+            spec:
+              containers:
+                - name: lobby
+                  image: localhost/guildedthorn/mc-lobby:${lobbyTag}
+                  imagePullPolicy: IfNotPresent
+                  envFrom:
+                    - secretRef:
+                        name: mc-secrets
+                  readinessProbe:
+                    tcpSocket:
+                      port: ${toString cfg.lobbyPort}
+                    initialDelaySeconds: 15
+                    periodSeconds: 10
   '';
 
+  # List-policy autoscaling over the `players` list. The buffer is one lobby's
+  # worth of free capacity: the fleet keeps a warm empty lobby and scales out
+  # (one lobby at a time) as players consume it, never below minCapacity or
+  # above maxCapacity lobbies.
+  lobbyAutoscaler = pkgs.writeText "mc-lobby-autoscaler.yaml" ''
+    apiVersion: autoscaling.agones.dev/v1
+    kind: FleetAutoscaler
+    metadata:
+      name: ${cfg.identity}-autoscaler
+      namespace: ${cfg.namespace}
+      labels:
+        app: ${cfg.identity}
+    spec:
+      fleetName: ${cfg.identity}
+      policy:
+        type: List
+        list:
+          key: players
+          bufferSize: ${toString cfg.maxPlayersPerLobby}
+          minCapacity: ${toString cfg.maxPlayersPerLobby}
+          maxCapacity: ${toString (cfg.maxLobbies * cfg.maxPlayersPerLobby)}
+      sync:
+        type: FixedInterval
+        fixedInterval:
+          seconds: ${toString cfg.autoscalerInterval}
+  '';
+
+  # Static fallback service: used when the Velocity plugin finds no cluster
+  # (dev). In prod the plugin registers dynamic `lobby-<gs>` backends from
+  # allocation results instead. The selector matches the fleet's pods (same
+  # app label).
   lobbyService = pkgs.writeText "mc-lobby-service.yaml" ''
     apiVersion: v1
     kind: Service
@@ -99,6 +202,7 @@
           labels:
             app: mc-velocity
         spec:
+          serviceAccountName: mc-velocity
           containers:
             - name: velocity
               image: localhost/guildedthorn/mc-velocity:${proxyTag}

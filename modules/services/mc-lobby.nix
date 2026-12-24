@@ -28,14 +28,13 @@
         inherit pkgs cfg;
         inherit (images) lobbyTag proxyTag;
       };
-      autoscalerPy = import ../../lib/mc/autoscaler.nix { inherit pkgs; };
 
       forwardingSecret = config.sops.secrets."minecraft/forwarding-secret".path;
       rconSecret = config.sops.secrets."minecraft/rcon-password".path;
     in
     {
       options.thorn.mc-lobby = {
-        enable = lib.mkEnableOption "Minecraft lobby pool: Velocity proxy + fairscale Paper lobbies";
+        enable = lib.mkEnableOption "Minecraft lobby pool: Velocity proxy + Agones-managed Paper lobby fleet";
 
         networkName = lib.mkOption {
           description = "Network name shown in the proxy and lobby MOTDs.";
@@ -131,6 +130,59 @@
         autoscalerInterval = lib.mkOption {
           type = lib.types.int;
           default = 30;
+          description = "Seconds between FleetAutoscaler sync ticks.";
+        };
+
+        snapshotVersion = lib.mkOption {
+          type = lib.types.str;
+          default = "0.1.0-SNAPSHOT";
+          description = "Reposilite version the plugin pins resolve against.";
+        };
+
+        reposiliteUrl = lib.mkOption {
+          type = lib.types.str;
+          default = "https://reposilite.guildedthorn.arpa/private";
+        };
+
+        reposiliteUser = lib.mkOption {
+          type = lib.types.str;
+          default = "s";
+        };
+
+        reposilitePassword = lib.mkOption {
+          type = lib.types.str;
+          default = "";
+          description = ''
+            Read password for the reposilite user, materialised into a netrc
+            in the store for the image build. v1 keeps it in the host config
+            (LAN-only, read-only); move to sops once an age identity can edit
+            minecraft-secrets.yaml unattended.
+          '';
+        };
+
+        pluginPins = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                value = lib.mkOption {
+                  type = lib.types.str;
+                  description = "Timestamped snapshot value (maven-metadata.xml <value> of the jar extension).";
+                };
+                sha256 = lib.mkOption {
+                  type = lib.types.str;
+                  description = "sha256 of the pinned jar.";
+                };
+              };
+            }
+          );
+          default = { };
+          description = ''
+            Prod plugin pins baked into the images: artifact name -> pinned
+            reposilite snapshot. Keys recognised by lib/mc/images.nix:
+            aethralis-lobby (lobby image) and aethralis-velocity (proxy
+            image). Bump value+sha256 after CI publishes a new snapshot; the
+            content-addressed tags change, so pods roll on apply.
+          '';
         };
       };
 
@@ -162,7 +214,6 @@
           description = "Apply Minecraft lobby pool to the k3s cluster";
           after = [ "mc-agones-install.service" ];
           requires = [ "mc-agones-install.service" ];
-          before = [ "mc-lobby-autoscaler.service" ];
           path = [
             pkgs.kubectl
             pkgs.k3s
@@ -185,39 +236,40 @@
               --from-file=FORWARDING_SECRET=${forwardingSecret} \
               --from-file=RCON_PASSWORD=${rconSecret} \
               --dry-run=client -o yaml | kubectl apply -f -
+
+            # RBAC first: the injected SDK sidecar needs the per-namespace
+            # agones-sdk SA, and the proxy needs its allocation Role.
+            kubectl apply -f ${manifests.rbac}
+
+            # Retire the pre-Agones lobby Deployment (same name the Fleet now
+            # owns); its pods would otherwise poll the fallback Service.
+            kubectl delete deployment ${cfg.identity} -n ${cfg.namespace} --ignore-not-found
+
             kubectl apply -f ${manifests.lobby}
+            kubectl apply -f ${manifests.lobbyAutoscaler}
             kubectl apply -f ${manifests.lobbyService}
             kubectl apply -f ${manifests.velocity}
             kubectl apply -f ${manifests.velocityService}
 
-            kubectl rollout status --timeout=600s deployment/${cfg.identity} -n ${cfg.namespace}
             kubectl rollout status --timeout=600s deployment/mc-velocity -n ${cfg.namespace}
-          '';
-        };
 
-        systemd.services.mc-lobby-autoscaler = lib.mkIf (k3s.role == "server") {
-          description = "Scale lobby pool to demand using RCON player counts";
-          after = [ "mc-lobby-install.service" ];
-          requires = [ "mc-lobby-install.service" ];
-          wantedBy = [ "multi-user.target" ];
-          restartIfChanged = true;
-          environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
-          path = [ pkgs.kubectl ];
-          serviceConfig = {
-            ExecStart = ''
-              ${pkgs.python3}/bin/python3 -u ${autoscalerPy} \
-                --interval ${toString cfg.autoscalerInterval} \
-                --label app=${cfg.identity} \
-                --deployment ${cfg.identity} \
-                --namespace ${cfg.namespace} \
-                --max-per-lobby ${toString cfg.maxPlayersPerLobby} \
-                --max-lobbies ${toString cfg.maxLobbies} \
-                --rcon-port ${toString cfg.rconPort} \
-                --rcon-password-file ${rconSecret}
-            '';
-            Restart = "always";
-            RestartSec = "10s";
-          };
+            # Wait for the first lobby GameServer to reach Ready. With
+            # health.disabled the lobby plugin marks it via the SDK after the
+            # MC server loads; anything else means a real problem.
+            deadline=$((SECONDS + 600))
+            while :; do
+              state=$(kubectl get gameservers.agones.dev -n ${cfg.namespace} \
+                -l app=${cfg.identity} -o jsonpath='{.items[0].status.state}' 2>/dev/null || true)
+              if [ "$state" = "Ready" ]; then
+                break
+              fi
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "mc-lobby-install: timed out waiting for a Ready lobby (last state: '$state')" >&2
+                exit 1
+              fi
+              sleep 5
+            done
+          '';
         };
       };
     };

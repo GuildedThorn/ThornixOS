@@ -22,6 +22,9 @@ in
       config.nixos.modules.mc-lobby
       ../../hosts/minebox/mc-lobby.nix
 
+      config.nixos.modules.mc-hcf
+      ../../hosts/minebox/mc-hcf.nix
+
       config.nixos.modules.mc-dev
       ../../hosts/minebox/mc-dev.nix
 
