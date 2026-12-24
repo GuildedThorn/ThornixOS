@@ -53,6 +53,14 @@ let
   lobbyPlugin = mkPluginContents "aethralis-lobby";
   velocityPlugin = mkPluginContents "aethralis-velocity";
 
+  # URL-pinned jars (e.g. the Via stack bridging older clients through the
+  # Velocity->Paper leg) baked into the lobby backend image only; the proxy
+  # speaks every client protocol natively and needs no translation.
+  extraPlugins = import ./extraPlugins.nix {
+    inherit pkgs;
+    extraPluginPins = cfg.extraPluginPins or { };
+  };
+
   lobbyTag = "${cfg.environment}-${
     shortHash (
       configs.playerProperties
@@ -64,6 +72,7 @@ let
       + pkgs.jdk25.version
       + pkgs.papermc.version
       + lobbyPlugin.hash
+      + extraPlugins.hash
     )
   }";
 
@@ -97,7 +106,8 @@ let
       mcJars
       lobbyEntrypoint
     ]
-    ++ lobbyPlugin.contents;
+    ++ lobbyPlugin.contents
+    ++ extraPlugins.contents;
     extraCommands = ''
       mkdir -p ./opt ./data
       printf '%s' '${configs.playerProperties}' > ./opt/server.properties.tmpl

@@ -194,6 +194,31 @@
             content-addressed tags change, so pods roll on apply.
           '';
         };
+
+        extraPluginPins = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                url = lib.mkOption {
+                  type = lib.types.str;
+                  description = "Direct jar download URL.";
+                };
+                sha256 = lib.mkOption {
+                  type = lib.types.str;
+                  description = "sha256 of the jar.";
+                };
+              };
+            }
+          );
+          default = { };
+          description = ''
+            URL-pinned jars baked into the lobby backend image (lib/mc/
+            extraPlugins.nix). Used for third-party jars that never touch
+            reposilite — e.g. ViaVersion + ViaBackwards, which let older
+            clients join: Velocity forwards the client's protocol version to
+            the Paper backend, so the backend must bridge it.
+          '';
+        };
       };
 
       config = lib.mkIf cfg.enable {

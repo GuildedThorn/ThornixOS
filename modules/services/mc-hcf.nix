@@ -60,6 +60,12 @@
         if hcfPin == null then null else reposilite.mkPlugin "aethralis-hcf" hcfPin.value hcfPin.sha256;
       pinHash = if hcfPin == null then "" else hcfPin.value + hcfPin.sha256;
 
+      # URL-pinned jars (e.g. the Via stack) baked next to the reposilite pin.
+      extraPlugins = import ../../lib/mc/extraPlugins.nix {
+        inherit pkgs;
+        extraPluginPins = cfg.extraPluginPins or { };
+      };
+
       hcfTag = "${cfg.environment}-${
         shortHash (
           configs.playerProperties
@@ -72,6 +78,7 @@
           + pkgs.jdk25.version
           + pkgs.papermc.version
           + pinHash
+          + extraPlugins.hash
         )
       }";
 
@@ -107,7 +114,8 @@
                 cp ${hcfJar} $out/data/plugins/aethralis-hcf.jar
               '')
             ]
-        );
+        )
+        ++ extraPlugins.contents;
         extraCommands = ''
           mkdir -p ./opt ./data
           printf '%s' '${configs.playerProperties}' > ./opt/server.properties.tmpl
@@ -299,6 +307,22 @@
           description = ''
             Prod plugin pins baked into the image: artifact name -> pinned
             reposilite snapshot. Recognised key: aethralis-hcf.
+          '';
+        };
+
+        extraPluginPins = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                url = lib.mkOption { type = lib.types.str; };
+                sha256 = lib.mkOption { type = lib.types.str; };
+              };
+            }
+          );
+          default = { };
+          description = ''
+            URL-pinned jars baked into the image (lib/mc/extraPlugins.nix),
+            e.g. the Via stack bridging older clients through Velocity.
           '';
         };
       };

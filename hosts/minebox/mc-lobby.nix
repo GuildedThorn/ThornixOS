@@ -37,4 +37,20 @@
       sha256 = "a466dd120a42dfbf12ac57675c8419ef0dcb1bafea123a266938f02f803d685f";
     };
   };
+
+  # Via stack on the Paper backend: Velocity forwards the CLIENT's protocol
+  # version to backends (VelocityServerConnection.startHandshake), so Paper
+  # 26.3 rejects anything below 777 — including the 26.1 E2E bot. ViaVersion +
+  # ViaBackwards bridge 775..777 on the backend leg (and let real older
+  # clients join). 5.13.2 supports protocols 770-779.
+  thorn.mc-lobby.extraPluginPins = {
+    viaversion = {
+      url = "https://github.com/ViaVersion/ViaVersion/releases/download/5.13.2/ViaVersion-5.13.2.jar";
+      sha256 = "89272f936bc2248a0329a35962f1d8ef56ce0fb4f1bab203ecb6145502f4dc00";
+    };
+    viabackwards = {
+      url = "https://github.com/ViaVersion/ViaBackwards/releases/download/5.13.2/ViaBackwards-5.13.2.jar";
+      sha256 = "5fa205c1fc9d2c87553bae9ef6f97a1519f4c17c71b5438ae58a46ac0e600dc0";
+    };
+  };
 }

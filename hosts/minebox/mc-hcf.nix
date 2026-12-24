@@ -29,4 +29,17 @@
       sha256 = "30cc6ce1e72d3b318e9a2f5e4ced67368d5e20c9d029c57fb41c11dea1cc33c3";
     };
   };
+
+  # Via stack mirrors mc-lobby: Velocity forwards the client's protocol to
+  # this backend too, so it must bridge older clients (see mc-lobby.nix).
+  thorn.mc-hcf.extraPluginPins = {
+    viaversion = {
+      url = "https://github.com/ViaVersion/ViaVersion/releases/download/5.13.2/ViaVersion-5.13.2.jar";
+      sha256 = "89272f936bc2248a0329a35962f1d8ef56ce0fb4f1bab203ecb6145502f4dc00";
+    };
+    viabackwards = {
+      url = "https://github.com/ViaVersion/ViaBackwards/releases/download/5.13.2/ViaBackwards-5.13.2.jar";
+      sha256 = "5fa205c1fc9d2c87553bae9ef6f97a1519f4c17c71b5438ae58a46ac0e600dc0";
+    };
+  };
 }
