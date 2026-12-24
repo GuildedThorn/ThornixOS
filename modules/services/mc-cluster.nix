@@ -135,6 +135,11 @@
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = "15m";
+            # Self-heal: a failed apply would otherwise wedge in failed state
+            # (switch-to-configuration does not re-run a failed oneshot), so a
+            # fix commit would deploy yet leave the cluster stale. Retry every 30s.
+            Restart = "on-failure";
+            RestartSec = "30s";
             ExecStartPre = "${waitForK3s}";
             ExecStart = "${installAgones}";
           };

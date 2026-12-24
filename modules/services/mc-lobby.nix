@@ -258,6 +258,14 @@
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = "15m";
+            # Self-heal: a failed apply (e.g. an invalid FleetAutoscaler) would
+            # otherwise sit in failed state, and switch-to-configuration does not
+            # re-run a failed oneshot on the next activation — so a fix commit
+            # would deploy "successfully" yet leave prod stale. Retrying every
+            # 30s means the next good config converges without a manual
+            # reset-failed, and a bad commit can no longer wedge the pool.
+            Restart = "on-failure";
+            RestartSec = "30s";
           };
           script = ''
             set -euo pipefail
