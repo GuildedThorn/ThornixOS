@@ -144,6 +144,8 @@
   # 30s autoscaler sync can react; with one-lobby buffer the 41st+ players
   # wait for a fresh boot (30-60s) and get kicked by the proxy read timeout.
   # Two-lobby buffer means overflow always finds a Ready lobby to backfill.
+  # minCapacity tracks bufferSize (Agones rejects minCapacity < bufferSize);
+  # both two lobbies, so the idle fleet is a warm pair.
   lobbyAutoscaler = pkgs.writeText "mc-lobby-autoscaler.yaml" ''
     apiVersion: autoscaling.agones.dev/v1
     kind: FleetAutoscaler
@@ -159,7 +161,7 @@
         list:
           key: players
           bufferSize: ${toString (2 * cfg.maxPlayersPerLobby)}
-          minCapacity: ${toString cfg.maxPlayersPerLobby}
+          minCapacity: ${toString (2 * cfg.maxPlayersPerLobby)}
           maxCapacity: ${toString (cfg.maxLobbies * cfg.maxPlayersPerLobby)}
       sync:
         type: FixedInterval
