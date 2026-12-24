@@ -136,10 +136,14 @@
                     periodSeconds: 10
   '';
 
-  # List-policy autoscaling over the `players` list. The buffer is one lobby's
-  # worth of free capacity: the fleet keeps a warm empty lobby and scales out
-  # (one lobby at a time) as players consume it, never below minCapacity or
-  # above maxCapacity lobbies.
+  # List-policy autoscaling over the `players` list. The buffer is TWO lobbies
+  # worth of free capacity: the fleet keeps a pair of warm empty lobbies and
+  # scales out as players consume them, never below minCapacity or above
+  # maxCapacity lobbies. Two-lobby buffer (not one) because the burst case is
+  # measured: a 45-bot wave fills lobby 1 (40) within ~16s, faster than the
+  # 30s autoscaler sync can react; with one-lobby buffer the 41st+ players
+  # wait for a fresh boot (30-60s) and get kicked by the proxy read timeout.
+  # Two-lobby buffer means overflow always finds a Ready lobby to backfill.
   lobbyAutoscaler = pkgs.writeText "mc-lobby-autoscaler.yaml" ''
     apiVersion: autoscaling.agones.dev/v1
     kind: FleetAutoscaler
@@ -154,7 +158,7 @@
         type: List
         list:
           key: players
-          bufferSize: ${toString cfg.maxPlayersPerLobby}
+          bufferSize: ${toString (2 * cfg.maxPlayersPerLobby)}
           minCapacity: ${toString cfg.maxPlayersPerLobby}
           maxCapacity: ${toString (cfg.maxLobbies * cfg.maxPlayersPerLobby)}
       sync:

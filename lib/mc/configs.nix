@@ -47,6 +47,12 @@
     online-mode = ${lib.boolToString (cfg.velocityOnlineMode or true)}
     player-info-forwarding-mode = "modern"
     forwarding-secret-file = "forwarding.secret"
+    # Default 30s: a connection with no inbound packet for 30s is dropped with
+    # "An internal error occurred in your connection". Players waiting on a
+    # lobby allocation (scale-out boot takes 30-60s) idle through login and
+    # get kicked at 30s (measured: 2 of 45 bots). 90s covers the allocator
+    # retry window (~48s, see AgonesAllocator.MAX_ATTEMPTS) plus a full boot.
+    read-timeout = 90000
 
     [servers]
     lobby = "mc-lobby.${cfg.namespace}.svc.cluster.local:${toString cfg.lobbyPort}"
