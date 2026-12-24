@@ -33,8 +33,8 @@
       sha256 = "3818c6ef9556a6b2d5b9e3c961b287f7837ee630a1cc83ab6c8f7be5a7b941e5";
     };
     aethralis-velocity = {
-      value = "0.1.0-20261224.061911-4";
-      sha256 = "048e4d441f61c3aa9295018f98e0b6955343b35897b1aac5f6c3b5505a9c5fe6";
+      value = "0.1.0-20261224.092851-5";
+      sha256 = "a466dd120a42dfbf12ac57675c8419ef0dcb1bafea123a266938f02f803d685f";
     };
   };
 }
