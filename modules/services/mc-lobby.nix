@@ -55,6 +55,16 @@
           default = "mc.theroux.local";
         };
 
+        velocityOnlineMode = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Whether the Velocity proxy authenticates players with Mojang.
+            Set false for LAN/offline testing (offline-mode clients then rely
+            on backend whitelist name matching); flip back on for real players.
+          '';
+        };
+
         maxPlayersPerLobby = lib.mkOption {
           type = lib.types.int;
           default = 40;

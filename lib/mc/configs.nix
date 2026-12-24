@@ -44,6 +44,7 @@
     config-version = "2.9"
     bind = "0.0.0.0:${toString cfg.lobbyPort}"
     motd = "<#09add3>${cfg.networkName}"
+    online-mode = ${lib.boolToString (cfg.velocityOnlineMode or true)}
     player-info-forwarding-mode = "modern"
     forwarding-secret-file = "forwarding.secret"
 

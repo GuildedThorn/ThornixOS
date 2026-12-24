@@ -1,6 +1,9 @@
 {
   thorn.mc-lobby.enable = true;
   thorn.mc-lobby.environment = "prod";
+  # Offline-mode testing while the premium account E2E is pending: the proxy
+  # accepts offline-auth clients; backends whitelist by name (GuildedThorn).
+  thorn.mc-lobby.velocityOnlineMode = false;
   thorn.mc-lobby.whitelist = [
     {
       name = "GuildedThorn";
