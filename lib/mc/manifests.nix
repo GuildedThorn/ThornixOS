@@ -80,6 +80,10 @@
   # plugin talks to the sidecar over localhost HTTP (no RCON, no kube API from
   # the game container).
   #
+  # v1.61 FleetSpec has NO spec.selector field — the controller matches
+  # GameServers via template.metadata.labels (ownerRefs for the ones it
+  # creates), so the app label lives only on the template.
+  #
   # health.disabled + TCP readiness probe: the plugin marks the GameServer
   # Ready via POST /ready once the MC server has loaded — Agones only advances
   # Scheduled -> Ready on an SDK Ready call, so that call is what makes the
@@ -100,9 +104,6 @@
         app: ${cfg.identity}
     spec:
       replicas: 1
-      selector:
-        matchLabels:
-          app: ${cfg.identity}
       scheduling: Packed
       template:
         metadata:
