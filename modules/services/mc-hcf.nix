@@ -82,15 +82,6 @@
         )
       }";
 
-      namespaceManifest = pkgs.writeText "mc-hcf-namespace.yaml" ''
-        apiVersion: v1
-        kind: Namespace
-        metadata:
-          name: ${cfg.namespace}
-          labels:
-            app: thornix-mc
-      '';
-
       hcfImage = pkgs.dockerTools.buildLayeredImage {
         name = "localhost/guildedthorn/${cfg.identity}";
         tag = hcfTag;
@@ -130,70 +121,6 @@
         };
       };
 
-      # Static game server: one replica behind a ClusterIP Service. The lobby
-      # selector and HCF's /lobby command reach it by name (Velocity registers
-      # `hcf` from the static upstream in velocity.toml). Recreate strategy:
-      # one replica, and the world regenerates from the plugin's generator on
-      # start, so a surge pod buys nothing.
-      hcfManifest = pkgs.writeText "mc-hcf.yaml" ''
-        apiVersion: apps/v1
-        kind: Deployment
-        metadata:
-          name: ${cfg.identity}
-          namespace: ${cfg.namespace}
-          labels:
-            app: ${cfg.identity}
-        spec:
-          replicas: 1
-          selector:
-            matchLabels:
-              app: ${cfg.identity}
-          strategy:
-            type: Recreate
-          template:
-            metadata:
-              labels:
-                app: ${cfg.identity}
-            spec:
-              containers:
-                - name: hcf
-                  image: localhost/guildedthorn/${cfg.identity}:${hcfTag}
-                  imagePullPolicy: IfNotPresent
-                  envFrom:
-                    - secretRef:
-                        name: mc-secrets
-                  ports:
-                    - name: game
-                      containerPort: ${toString cfg.gamePort}
-                    - name: rcon
-                      containerPort: ${toString cfg.rconPort}
-                  readinessProbe:
-                    tcpSocket:
-                      port: ${toString cfg.gamePort}
-                    initialDelaySeconds: 15
-                    periodSeconds: 10
-      '';
-
-      hcfService = pkgs.writeText "mc-hcf-service.yaml" ''
-        apiVersion: v1
-        kind: Service
-        metadata:
-          name: mc-hcf
-          namespace: ${cfg.namespace}
-        spec:
-          selector:
-            app: ${cfg.identity}
-          ports:
-            - name: game
-              port: ${toString cfg.gamePort}
-              targetPort: ${toString cfg.gamePort}
-            - name: rcon
-              port: ${toString cfg.rconPort}
-              targetPort: ${toString cfg.rconPort}
-      '';
-
-      forwardingSecret = config.sops.secrets."minecraft/forwarding-secret".path;
-      rconSecret = config.sops.secrets."minecraft/rcon-password".path;
     in
     {
       options.thorn.mc-hcf = {
@@ -348,22 +275,21 @@
           mode = "0400";
         };
 
+        # Image import + tag publication only: the Deployment, Service, and
+        # all runtime config now live in the aethralis-mc Gitops repo, applied
+        # by mc-lobby-install's gitops apply and kept fresh by the
+        # mc-gitops-sync timer. This unit runs BEFORE mc-lobby-install (which
+        # orders after it) so HCF_TAG is published before the gitops apply
+        # rewrites image tags into the manifests.
         systemd.services.mc-hcf-install = lib.mkIf (k3s.role == "server") {
-          description = "Apply the HCF game server to the k3s cluster";
-          after = [
-            "k3s.service"
-            "mc-lobby-install.service"
-          ];
-          path = [
-            pkgs.kubectl
-            pkgs.k3s
-          ];
-          environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
+          description = "Import the HCF game server image and publish its tag";
+          after = [ "k3s.service" ];
+          path = [ pkgs.k3s ];
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = "15m";
-            # Self-heal: a failed apply would otherwise wedge in failed state
+            # Self-heal: a failed import would otherwise wedge in failed state
             # (switch-to-configuration does not re-run a failed oneshot), so a
             # fix commit would deploy yet leave the server stale. Retry every 30s.
             Restart = "on-failure";
@@ -374,18 +300,11 @@
 
             k3s ctr -n k8s.io images import ${hcfImage}
 
-            # Idempotent: mc-lobby normally created these already.
-            kubectl apply -f ${namespaceManifest}
-            kubectl create secret generic mc-secrets \
-              -n ${cfg.namespace} \
-              --from-file=FORWARDING_SECRET=${forwardingSecret} \
-              --from-file=RCON_PASSWORD=${rconSecret} \
-              --dry-run=client -o yaml | kubectl apply -f -
-
-            kubectl apply -f ${hcfManifest}
-            kubectl apply -f ${hcfService}
-
-            kubectl rollout status --timeout=600s deployment/${cfg.identity} -n ${cfg.namespace}
+            # Content-addressed tag for the gitops overlay: mc-lobby-install
+            # orders after this unit, so HCF_TAG exists before its gitops
+            # apply rewrites it into the aethralis-mc manifests.
+            mkdir -p /etc/mc-image-tags
+            printf 'HCF_TAG=%s\n' ${hcfTag} > /etc/mc-image-tags/hcf.env
           '';
         };
       };

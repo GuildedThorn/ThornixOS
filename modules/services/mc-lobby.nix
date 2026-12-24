@@ -10,6 +10,10 @@
       cfg = config.thorn.mc-lobby;
       k3s = config.thorn.mc-cluster.k3s;
       clusterEnabled = config.thorn.mc-cluster.enable or false;
+      # mc-hcf-install (image import + HCF_TAG publication) runs BEFORE this
+      # unit so the gitops apply always sees a complete tag set; guarded so
+      # hosts without mc-hcf still order cleanly.
+      mcHcfEnabled = config.thorn.mc-hcf.enable or false;
 
       # Pure builders live under lib/mc/ (outside modules/, which import-tree
       # would otherwise load as flake-parts modules). Each takes explicit
@@ -24,9 +28,11 @@
           entrypoints
           ;
       };
-      manifests = import ../../lib/mc/manifests.nix {
-        inherit pkgs cfg;
-        inherit (images) lobbyTag proxyTag;
+      manifests = import ../../lib/mc/manifests.nix { inherit pkgs cfg; };
+      gitops = import ../../lib/mc/gitops.nix {
+        inherit pkgs lib;
+        repoUrl = config.thorn.mc-cluster.gitops.repo;
+        branch = config.thorn.mc-cluster.gitops.branch;
       };
 
       forwardingSecret = config.sops.secrets."minecraft/forwarding-secret".path;
@@ -247,11 +253,18 @@
 
         systemd.services.mc-lobby-install = lib.mkIf (k3s.role == "server") {
           description = "Apply Minecraft lobby pool to the k3s cluster";
-          after = [ "mc-agones-install.service" ];
-          requires = [ "mc-agones-install.service" ];
+          after = [
+            "mc-agones-install.service"
+          ]
+          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ];
+          requires = [
+            "mc-agones-install.service"
+          ]
+          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ];
           path = [
             pkgs.kubectl
             pkgs.k3s
+            pkgs.git
           ];
           environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
           serviceConfig = {
@@ -273,26 +286,29 @@
             k3s ctr -n k8s.io images import ${images.lobbyImage}
             k3s ctr -n k8s.io images import ${images.proxyImage}
 
+            # Content-addressed tags for the gitops overlay: the apply script
+            # rewrites them into the manifests, so a pin bump rolls the pods
+            # without touching the aethralis-mc repo.
+            mkdir -p /etc/mc-image-tags
+            printf 'LOBBY_TAG=%s\nPROXY_TAG=%s\n' \
+              ${images.lobbyTag} ${images.proxyTag} > /etc/mc-image-tags/lobby.env
+
+            # Namespace + RBAC first: the injected SDK sidecar needs the
+            # per-namespace agones-sdk SA, and the proxy needs its allocation
+            # Role. The repo apply is idempotent over these.
             kubectl apply -f ${manifests.namespace}
+            kubectl apply -f ${manifests.rbac}
+
             kubectl create secret generic mc-secrets \
               -n ${cfg.namespace} \
               --from-file=FORWARDING_SECRET=${forwardingSecret} \
               --from-file=RCON_PASSWORD=${rconSecret} \
               --dry-run=client -o yaml | kubectl apply -f -
 
-            # RBAC first: the injected SDK sidecar needs the per-namespace
-            # agones-sdk SA, and the proxy needs its allocation Role.
-            kubectl apply -f ${manifests.rbac}
-
-            # Retire the pre-Agones lobby Deployment (same name the Fleet now
-            # owns); its pods would otherwise poll the fallback Service.
-            kubectl delete deployment ${cfg.identity} -n ${cfg.namespace} --ignore-not-found
-
-            kubectl apply -f ${manifests.lobby}
-            kubectl apply -f ${manifests.lobbyAutoscaler}
-            kubectl apply -f ${manifests.lobbyService}
-            kubectl apply -f ${manifests.velocity}
-            kubectl apply -f ${manifests.velocityService}
+            # Fleet, autoscaler, services, deployments, and all runtime config
+            # are owned by the aethralis-mc repo (Gitops); the mc-gitops-sync
+            # timer keeps them applied.
+            ${gitops}/bin/mc-gitops-apply
 
             kubectl rollout status --timeout=600s deployment/mc-velocity -n ${cfg.namespace}
 
@@ -313,6 +329,33 @@
               sleep 5
             done
           '';
+        };
+
+        # Gitops timer: pull the manifests repo and re-apply every 60s. Tuning
+        # commits to aethralis-mc deploy through this path — no Nix commit, no
+        # system switch. ConfigMap hash changes roll the Deployments (and, via
+        # the apply script's Fleet ref rewrite + updatePolicy Recreate, the
+        # GameServers) automatically.
+        systemd.services.mc-gitops-sync = lib.mkIf (k3s.role == "server") {
+          description = "Apply the aethralis-mc Gitops manifests to the k3s cluster";
+          after = [ "mc-lobby-install.service" ];
+          path = [
+            pkgs.git
+            pkgs.kubectl
+          ];
+          environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
+          serviceConfig.Type = "oneshot";
+          script = "${gitops}/bin/mc-gitops-apply";
+        };
+
+        systemd.timers.mc-gitops-sync = lib.mkIf (k3s.role == "server") {
+          wantedBy = [ "timers.target" ];
+          partOf = [ "mc-gitops-sync.service" ];
+          timerConfig = {
+            OnBootSec = "2m";
+            OnUnitActiveSec = "60s";
+            RandomizedDelaySec = "15s";
+          };
         };
       };
     };
