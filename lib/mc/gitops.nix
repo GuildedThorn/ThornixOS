@@ -53,4 +53,15 @@ pkgs.writeShellScriptBin "mc-gitops-apply" ''
   sed -i -E "s/^([[:space:]]*)name: mc-lobby-config\$/\1name: $GEN/" "$DIR/rendered.yaml"
 
   kubectl apply -f "$DIR/rendered.yaml"
+
+  # Prune stale generated ConfigMaps: each config edit adds a new hash suffix
+  # and the old one lingers. Delete any <name>-<hash> ConfigMap that is not
+  # referenced by the current rendered output.
+  for prefix in mc-lobby-config mc-hcf-config mc-velocity-config; do
+    for cm in $(kubectl get cm -n mc -o name | sed 's|.*\/||' | grep "^''${prefix}-"); do
+      if ! grep -q "name: ''${cm}$" "$DIR/rendered.yaml"; then
+        kubectl delete cm -n mc "$cm"
+      fi
+    done
+  done
 ''
