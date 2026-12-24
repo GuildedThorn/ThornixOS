@@ -29,8 +29,33 @@
           ;
       };
       manifests = import ../../lib/mc/manifests.nix { inherit pkgs cfg; };
+      # When the dev server is enabled, its floating-snapshot plugin sync is
+      # embedded in the shared apply script (the dev overlay branch runs it
+      # before kustomize build). The same attrset shape is built in mc-dev.nix
+      # so both modules evaluate the same derivation.
+      mcDevEnabled = config.thorn.mc-dev.enable;
+      devSync =
+        if mcDevEnabled then
+          {
+            inherit (config.thorn.mc-dev)
+              plugins
+              snapshotVersion
+              reposiliteUrl
+              reposiliteUser
+              reposilitePassword
+              identity
+              namespace
+              ;
+            stateDir = "/var/lib/mc-dev";
+          }
+        else
+          null;
       gitops = import ../../lib/mc/gitops.nix {
-        inherit pkgs lib;
+        inherit
+          pkgs
+          lib
+          devSync
+          ;
         repoUrl = config.thorn.mc-cluster.gitops.repo;
         branch = config.thorn.mc-cluster.gitops.branch;
       };
@@ -334,18 +359,25 @@
         # Gitops timer: pull the manifests repo and re-apply every 60s. Tuning
         # commits to aethralis-mc deploy through this path — no Nix commit, no
         # system switch. ConfigMap hash changes roll the Deployments (and, via
-        # the apply script's Fleet ref rewrite + updatePolicy Recreate, the
-        # GameServers) automatically.
+        # the apply script's Fleet ref rewrite + strategy Recreate, the
+        # GameServers) automatically. With the dev server enabled, the dev
+        # overlay (including its reposilite plugin refresh) is re-applied too.
         systemd.services.mc-gitops-sync = lib.mkIf (k3s.role == "server") {
           description = "Apply the aethralis-mc Gitops manifests to the k3s cluster";
-          after = [ "mc-lobby-install.service" ];
+          after = [ "mc-lobby-install.service" ] ++ lib.optionals mcDevEnabled [ "mc-dev-install.service" ];
           path = [
             pkgs.git
             pkgs.kubectl
+            pkgs.curl
+            pkgs.gawk
           ];
           environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
           serviceConfig.Type = "oneshot";
-          script = "${gitops}/bin/mc-gitops-apply";
+          script = ''
+            set -euo pipefail
+            ${gitops}/bin/mc-gitops-apply prod
+            ${lib.optionalString mcDevEnabled "\n${gitops}/bin/mc-gitops-apply dev"}
+          '';
         };
 
         systemd.timers.mc-gitops-sync = lib.mkIf (k3s.role == "server") {
