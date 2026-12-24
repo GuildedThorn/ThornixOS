@@ -165,8 +165,10 @@
 
   # Static fallback service: used when the Velocity plugin finds no cluster
   # (dev). In prod the plugin registers dynamic `lobby-<gs>` backends from
-  # allocation results instead. The selector matches the fleet's pods (same
-  # app label).
+  # allocation results instead. Selector matches Agones pod labels: Agones
+  # stamps every fleet pod with `agones.dev/gameserver: <gs-name>` and
+  # `agones.dev/fleet: <fleet>`; fleet template.metadata.labels label the
+  # GameServer resource, NOT the pod, so they cannot be selected on.
   lobbyService = pkgs.writeText "mc-lobby-service.yaml" ''
     apiVersion: v1
     kind: Service
@@ -175,7 +177,7 @@
       namespace: ${cfg.namespace}
     spec:
       selector:
-        app: ${cfg.identity}
+        agones.dev/fleet: ${cfg.identity}
       ports:
         - name: game
           port: ${toString cfg.lobbyPort}
