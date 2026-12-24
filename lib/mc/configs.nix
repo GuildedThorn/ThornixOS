@@ -59,15 +59,22 @@
 
     [query]
     enabled = false
+
+    # Default 3000ms: a given address may not re-login inside 3s. Behind the
+    # proxy every player shares the proxy's source address, so the default
+    # serialises joins network-wide (measured: a 45-bot burst fit ~6 players,
+    # kicked "You are logging in too fast"). Zero disables it.
+    [advanced]
+    login-ratelimit = 0
   '';
 
   # bukkit.yml for the lobby backend. Paper writes full defaults on first
   # run, including `settings.connection-throttle: 4000` — a per-address login
-  # throttle. Behind Velocity every player arrives on the proxy's address, so
-  # the default serialises ALL joins through one 4s slot (measured: a 45-bot
-  # burst fit only ~6 players). Bake a minimal override turning it off; keys
-  # absent here fall back to CraftBukkit inline defaults, the same pattern the
-  # HCF bukkit.yml below relies on.
+  # throttle. Behind Velocity all players arrive on the proxy's address, so
+  # the default would serialise joins at the backend too (the proxy-side
+  # `login-ratelimit` below is the matching fix). Bake a minimal override
+  # turning it off; keys absent here fall back to CraftBukkit inline defaults,
+  # the same pattern the HCF bukkit.yml below relies on.
   lobbyBukkitYml = ''
     settings:
       connection-throttle: 0
