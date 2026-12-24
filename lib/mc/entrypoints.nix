@@ -37,7 +37,7 @@ rec {
       chmod +x $out/entrypoint.sh
     '';
 
-  lobbyEntrypoint = paperEntrypoint { };
+  lobbyEntrypoint = paperEntrypoint { extra = "cp /opt/bukkit.yml /data/bukkit.yml"; };
 
   # HCF backend: identical rendering plus bukkit.yml, which binds the default
   # world to the Aethralis-HCF chunk generator before plugins enable.

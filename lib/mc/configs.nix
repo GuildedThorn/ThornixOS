@@ -61,12 +61,27 @@
     enabled = false
   '';
 
+  # bukkit.yml for the lobby backend. Paper writes full defaults on first
+  # run, including `settings.connection-throttle: 4000` — a per-address login
+  # throttle. Behind Velocity every player arrives on the proxy's address, so
+  # the default serialises ALL joins through one 4s slot (measured: a 45-bot
+  # burst fit only ~6 players). Bake a minimal override turning it off; keys
+  # absent here fall back to CraftBukkit inline defaults, the same pattern the
+  # HCF bukkit.yml below relies on.
+  lobbyBukkitYml = ''
+    settings:
+      connection-throttle: 0
+  '';
+
   # bukkit.yml for the HCF backend: binds the default world ("world") to the
   # Aethralis-HCF plugin's chunk generator. Bukkit consults this while loading
   # the default world — before plugins enable — which is why the plugin loads
   # at STARTUP (see aethralis-hcf plugin.yml). Only baked into the mc-hcf
-  # image; the lobby and dev images never reference it.
+  # image. Throttle off for consistency with the lobby (HCF receives one
+  # transferred player at a time, but keep it off for HCF load tests too).
   bukkitYml = ''
+    settings:
+      connection-throttle: 0
     worlds:
       world:
         generator: Aethralis-HCF

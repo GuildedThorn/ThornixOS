@@ -67,6 +67,7 @@ let
       + configs.paperGlobal
       + configs.whitelistJson
       + configs.opsJson
+      + configs.lobbyBukkitYml
       + toString lobbyEntrypoint
       + toString pkgs.coreutils
       + pkgs.jdk25.version
@@ -114,6 +115,7 @@ let
       printf '%s' '${configs.paperGlobal}' > ./opt/paper-global.yml.tmpl
       printf '%s' '${configs.whitelistJson}' > ./opt/whitelist.json
       printf '%s' '${configs.opsJson}' > ./opt/ops.json
+      printf '%s' '${configs.lobbyBukkitYml}' > ./opt/bukkit.yml
     '';
     config = {
       WorkingDir = "/data";
