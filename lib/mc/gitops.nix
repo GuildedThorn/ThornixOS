@@ -60,6 +60,13 @@ let
       jar="$artifact-$value.jar"
       curl -sf --max-time 120 -u "$auth" -o "$jar.tmp" "$base/$jar"
       mv -f "$jar.tmp" "$jar"
+      # Drop every other version of this artifact. Reposilite keeps only
+      # the latest snapshot, so older timestamped jars can never come back;
+      # leaving them around makes Paper log "Ambiguous plugin name" for the
+      # same-version duplicates (and pick an arbitrary one, possibly stale).
+      for stale in "$artifact"-*.jar; do
+        [ "$stale" = "$jar" ] || rm -f -- "$stale"
+      done
       echo "mc-gitops-apply: $artifact -> $value"
     done
 
