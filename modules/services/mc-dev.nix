@@ -182,6 +182,7 @@
           default = [
             "aethralis-hcf"
             "aethralis-lobby"
+            "aethralis-tntrun"
           ];
         };
 

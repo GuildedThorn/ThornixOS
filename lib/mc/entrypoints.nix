@@ -46,6 +46,13 @@ rec {
     extra = "cp /opt/bukkit.yml /data/bukkit.yml";
   };
 
+  # TNT Run backend: same pattern as HCF (bukkit.yml binds the default world
+  # to the Aethralis-TntRun void generator before plugins enable).
+  tntrunEntrypoint = paperEntrypoint {
+    jar = "tntrun.jar";
+    extra = "cp /opt/bukkit.yml /data/bukkit.yml";
+  };
+
   proxyEntrypoint = pkgs.runCommand "mc-velocity-entry" { } ''
     mkdir -p $out
     cp ${pkgs.writeScript "mc-velocity-entrypoint.sh" ''

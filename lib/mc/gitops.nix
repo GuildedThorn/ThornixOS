@@ -1,7 +1,7 @@
 # Gitops apply script for the Aethralis Minecraft network. Pulls the
 # aethralis-mc manifests repo and applies one overlay with kustomize:
 #
-#   mc-gitops-apply prod   (default)  lobby Fleet + autoscaler + velocity + hcf
+#   mc-gitops-apply prod   (default)  lobby Fleet + autoscaler + velocity + hcf + tntrun
 #   mc-gitops-apply dev               dev server (+ reposilite plugin sync)
 #
 # Runtime tuning (velocity/bukkit config, whitelists, Fleet/FAS sizing,
@@ -103,6 +103,7 @@ pkgs.writeShellScriptBin "mc-gitops-apply" ''
   LOBBY_TAG=latest
   PROXY_TAG=latest
   HCF_TAG=latest
+  TNTRUN_TAG=latest
   DEV_TAG=latest
   for f in /etc/mc-image-tags/*.env; do
     if [ -f "$f" ]; then
@@ -116,6 +117,7 @@ pkgs.writeShellScriptBin "mc-gitops-apply" ''
       sed -i "s|image: localhost/guildedthorn/mc-lobby:.*|image: localhost/guildedthorn/mc-lobby:$LOBBY_TAG|" "$DIR/prod/lobby-fleet.yaml"
       sed -i "s|image: localhost/guildedthorn/mc-velocity:.*|image: localhost/guildedthorn/mc-velocity:$PROXY_TAG|" "$DIR/prod/velocity-deployment.yaml"
       sed -i "s|image: localhost/guildedthorn/mc-hcf:.*|image: localhost/guildedthorn/mc-hcf:$HCF_TAG|" "$DIR/prod/hcf-deployment.yaml"
+      sed -i "s|image: localhost/guildedthorn/mc-tntrun:.*|image: localhost/guildedthorn/mc-tntrun:$TNTRUN_TAG|" "$DIR/prod/tntrun-deployment.yaml"
 
       ${pkgs.kustomize}/bin/kustomize build "$DIR/prod" > "$DIR/rendered.yaml"
 
@@ -133,7 +135,7 @@ pkgs.writeShellScriptBin "mc-gitops-apply" ''
       # Prune stale generated ConfigMaps: each config edit adds a new hash
       # suffix and the old one lingers. Delete any <name>-<hash> ConfigMap
       # that is not referenced by the current rendered output.
-      for prefix in mc-lobby-config mc-hcf-config mc-velocity-config; do
+      for prefix in mc-lobby-config mc-hcf-config mc-tntrun-config mc-velocity-config; do
         for cm in $(kubectl get cm -n mc -o name | sed 's|.*\/||' | grep "^''${prefix}-"); do
           if ! grep -q "name: ''${cm}$" "$DIR/rendered.yaml"; then
             kubectl delete cm -n mc "$cm"

@@ -12,8 +12,9 @@
       clusterEnabled = config.thorn.mc-cluster.enable or false;
       # mc-hcf-install (image import + HCF_TAG publication) runs BEFORE this
       # unit so the gitops apply always sees a complete tag set; guarded so
-      # hosts without mc-hcf still order cleanly.
+      # hosts without mc-hcf still order cleanly. Same for mc-tntrun-install.
       mcHcfEnabled = config.thorn.mc-hcf.enable or false;
+      mcTntrunEnabled = config.thorn.mc-tntrun.enable or false;
 
       # Pure builders live under lib/mc/ (outside modules/, which import-tree
       # would otherwise load as flake-parts modules). Each takes explicit
@@ -281,11 +282,13 @@
           after = [
             "mc-agones-install.service"
           ]
-          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ];
+          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ]
+          ++ lib.optionals mcTntrunEnabled [ "mc-tntrun-install.service" ];
           requires = [
             "mc-agones-install.service"
           ]
-          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ];
+          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ]
+          ++ lib.optionals mcTntrunEnabled [ "mc-tntrun-install.service" ];
           path = [
             pkgs.kubectl
             pkgs.k3s

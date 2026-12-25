@@ -38,8 +38,9 @@
   # a separate forwarding.secret file (no [forwarding] section). The static
   # `lobby` entry is the fallback path when the Velocity plugin finds no
   # cluster (dev); in prod the plugin registers dynamic `lobby-<gs>` backends
-  # from Agones allocations instead. `hcf` is the static game-server upstream
-  # the lobby selector and HCF's /lobby command route through.
+  # from Agones allocations instead. `hcf` and `tntrun` are the static
+  # game-server upstreams the lobby selector and the games' /lobby commands
+  # route through.
   velocity = ''
     config-version = "2.9"
     bind = "0.0.0.0:${toString cfg.lobbyPort}"
@@ -57,6 +58,7 @@
     [servers]
     lobby = "mc-lobby.${cfg.namespace}.svc.cluster.local:${toString cfg.lobbyPort}"
     hcf = "mc-hcf.${cfg.namespace}.svc.cluster.local:${toString cfg.lobbyPort}"
+    tntrun = "mc-tntrun.${cfg.namespace}.svc.cluster.local:${toString cfg.lobbyPort}"
 
     try = ["lobby"]
 
@@ -100,6 +102,18 @@
     worlds:
       world:
         generator: Aethralis-HCF
+  '';
+
+  # bukkit.yml for the TNT Run backend: binds the default world ("world") to
+  # the Aethralis-TntRun plugin's void chunk generator (same STARTUP/generator
+  # pattern as HCF). Only baked into the mc-tntrun image; the Gitops ConfigMap
+  # carries the same binding for prod.
+  tntrunBukkitYml = ''
+    settings:
+      connection-throttle: 0
+    worlds:
+      world:
+        generator: Aethralis-TntRun
   '';
 
   # Whitelist / ops are keyed by UUID: the backend matches on UUID, not name.
