@@ -231,7 +231,7 @@
   thorn.mc-lobby.reposilitePassword = "sOBcWCXP+EW4qW90zsrzVLc7P/gArWZeqXYDinuigOV0+2eabbh0yA4JswmUp4N0";
   thorn.mc-lobby.pluginPins = {
     aethralis-lobby = {
-      value = "0.1.0-20261225.112644-5";
+      value = "0.1.0-20261225.112751-6";
       sha256 = "17cad9514a3d473c1e50b83fa42d75c219c293a7fb87196b2c9e07d2a926cc49";
     };
     aethralis-velocity = {
