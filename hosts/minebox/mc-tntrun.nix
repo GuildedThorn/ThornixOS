@@ -236,8 +236,8 @@
   # Hydra's green check takes). Bump value+sha256 to roll new images.
   thorn.mc-tntrun.pluginPins = {
     aethralis-tntrun = {
-      value = "0.1.0-20261225.152302-2";
-      sha256 = "db5773073e5700bbfcc527687c95c47aca737f747b3b0ef78cb99443fa1572b2";
+      value = "0.1.0-20261225.153512-3";
+      sha256 = "a6ac20af5e93f78fe9f7bb67a491b08c220e18892a72158d78861038e8b3a7eb";
     };
   };
 
