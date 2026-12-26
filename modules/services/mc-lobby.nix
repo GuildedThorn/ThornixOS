@@ -10,6 +10,11 @@
       cfg = config.thorn.mc-lobby;
       k3s = config.thorn.mc-cluster.k3s;
       clusterEnabled = config.thorn.mc-cluster.enable or false;
+      # mc-hcf-install (image import + HCF_TAG publication) runs BEFORE this
+      # unit so the gitops apply always sees a complete tag set; guarded so
+      # hosts without mc-hcf still order cleanly. Same for mc-tntrun-install.
+      mcHcfEnabled = config.thorn.mc-hcf.enable or false;
+      mcTntrunEnabled = config.thorn.mc-tntrun.enable or false;
 
       # Pure builders live under lib/mc/ (outside modules/, which import-tree
       # would otherwise load as flake-parts modules). Each takes explicit
@@ -24,18 +29,44 @@
           entrypoints
           ;
       };
-      manifests = import ../../lib/mc/manifests.nix {
-        inherit pkgs cfg;
-        inherit (images) lobbyTag proxyTag;
+      manifests = import ../../lib/mc/manifests.nix { inherit pkgs cfg; };
+      # When the dev server is enabled, its floating-snapshot plugin sync is
+      # embedded in the shared apply script (the dev overlay branch runs it
+      # before kustomize build). The same attrset shape is built in mc-dev.nix
+      # so both modules evaluate the same derivation.
+      mcDevEnabled = config.thorn.mc-dev.enable;
+      devSync =
+        if mcDevEnabled then
+          {
+            inherit (config.thorn.mc-dev)
+              plugins
+              snapshotVersion
+              reposiliteUrl
+              reposiliteUser
+              reposilitePassword
+              identity
+              namespace
+              ;
+            stateDir = "/var/lib/mc-dev";
+          }
+        else
+          null;
+      gitops = import ../../lib/mc/gitops.nix {
+        inherit
+          pkgs
+          lib
+          devSync
+          ;
+        repoUrl = config.thorn.mc-cluster.gitops.repo;
+        branch = config.thorn.mc-cluster.gitops.branch;
       };
-      autoscalerPy = import ../../lib/mc/autoscaler.nix { inherit pkgs; };
 
       forwardingSecret = config.sops.secrets."minecraft/forwarding-secret".path;
       rconSecret = config.sops.secrets."minecraft/rcon-password".path;
     in
     {
       options.thorn.mc-lobby = {
-        enable = lib.mkEnableOption "Minecraft lobby pool: Velocity proxy + fairscale Paper lobbies";
+        enable = lib.mkEnableOption "Minecraft lobby pool: Velocity proxy + Agones-managed Paper lobby fleet";
 
         networkName = lib.mkOption {
           description = "Network name shown in the proxy and lobby MOTDs.";
@@ -54,6 +85,16 @@
         domainSuffix = lib.mkOption {
           type = lib.types.str;
           default = "mc.theroux.local";
+        };
+
+        velocityOnlineMode = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Whether the Velocity proxy authenticates players with Mojang.
+            Set false for LAN/offline testing (offline-mode clients then rely
+            on backend whitelist name matching); flip back on for real players.
+          '';
         };
 
         maxPlayersPerLobby = lib.mkOption {
@@ -131,7 +172,35 @@
         autoscalerInterval = lib.mkOption {
           type = lib.types.int;
           default = 30;
+          description = "Seconds between FleetAutoscaler sync ticks.";
         };
+
+        reposiliteUrl = lib.mkOption {
+          type = lib.types.str;
+          default = "https://reposilite.guildedthorn.arpa/private";
+        };
+
+        reposiliteUser = lib.mkOption {
+          type = lib.types.str;
+          default = "s";
+        };
+
+        reposilitePassword = lib.mkOption {
+          type = lib.types.str;
+          default = "";
+          description = ''
+            Read password for the reposilite user, projected into the
+            mc-secrets Secret so container entrypoints can fetch the pinned
+            plugin jars at startup. v1 keeps it in the host config
+            (LAN-only, read-only); move to sops once an age identity can edit
+            minecraft-secrets.yaml unattended.
+          '';
+        };
+
+        # Plugin jars are no longer options: the aethralis-mc gitops repo
+        # carries plugin-pins.txt per workload (fetched + sha256-verified by
+        # the entrypoints at startup), so plugin iteration needs no Nix
+        # commit and never rolls the image tags.
       };
 
       config = lib.mkIf cfg.enable {
@@ -160,18 +229,34 @@
 
         systemd.services.mc-lobby-install = lib.mkIf (k3s.role == "server") {
           description = "Apply Minecraft lobby pool to the k3s cluster";
-          after = [ "mc-agones-install.service" ];
-          requires = [ "mc-agones-install.service" ];
-          before = [ "mc-lobby-autoscaler.service" ];
+          after = [
+            "mc-agones-install.service"
+          ]
+          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ]
+          ++ lib.optionals mcTntrunEnabled [ "mc-tntrun-install.service" ];
+          requires = [
+            "mc-agones-install.service"
+          ]
+          ++ lib.optionals mcHcfEnabled [ "mc-hcf-install.service" ]
+          ++ lib.optionals mcTntrunEnabled [ "mc-tntrun-install.service" ];
           path = [
             pkgs.kubectl
             pkgs.k3s
+            pkgs.git
           ];
           environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = "15m";
+            # Self-heal: a failed apply (e.g. an invalid FleetAutoscaler) would
+            # otherwise sit in failed state, and switch-to-configuration does not
+            # re-run a failed oneshot on the next activation — so a fix commit
+            # would deploy "successfully" yet leave prod stale. Retrying every
+            # 30s means the next good config converges without a manual
+            # reset-failed, and a bad commit can no longer wedge the pool.
+            Restart = "on-failure";
+            RestartSec = "30s";
           };
           script = ''
             set -euo pipefail
@@ -179,44 +264,85 @@
             k3s ctr -n k8s.io images import ${images.lobbyImage}
             k3s ctr -n k8s.io images import ${images.proxyImage}
 
+            # Content-addressed tags for the gitops overlay: the apply script
+            # rewrites them into the manifests, so a pin bump rolls the pods
+            # without touching the aethralis-mc repo.
+            mkdir -p /etc/mc-image-tags
+            printf 'LOBBY_TAG=%s\nPROXY_TAG=%s\n' \
+              ${images.lobbyTag} ${images.proxyTag} > /etc/mc-image-tags/lobby.env
+
+            # Namespace + RBAC first: the injected SDK sidecar needs the
+            # per-namespace agones-sdk SA, and the proxy needs its allocation
+            # Role. The repo apply is idempotent over these.
             kubectl apply -f ${manifests.namespace}
+            kubectl apply -f ${manifests.rbac}
+
             kubectl create secret generic mc-secrets \
               -n ${cfg.namespace} \
               --from-file=FORWARDING_SECRET=${forwardingSecret} \
               --from-file=RCON_PASSWORD=${rconSecret} \
+              --from-literal=REPOSILITE_USER='${cfg.reposiliteUser}' \
+              --from-literal=REPOSILITE_PASSWORD='${cfg.reposilitePassword}' \
+              --from-literal=REPOSILITE_URL='${cfg.reposiliteUrl}' \
               --dry-run=client -o yaml | kubectl apply -f -
-            kubectl apply -f ${manifests.lobby}
-            kubectl apply -f ${manifests.lobbyService}
-            kubectl apply -f ${manifests.velocity}
-            kubectl apply -f ${manifests.velocityService}
 
-            kubectl rollout status --timeout=600s deployment/${cfg.identity} -n ${cfg.namespace}
+            # Fleet, autoscaler, services, deployments, and all runtime config
+            # are owned by the aethralis-mc repo (Gitops); the mc-gitops-sync
+            # timer keeps them applied.
+            ${gitops}/bin/mc-gitops-apply
+
             kubectl rollout status --timeout=600s deployment/mc-velocity -n ${cfg.namespace}
+
+            # Wait for the first lobby GameServer to reach Ready. With
+            # health.disabled the lobby plugin marks it via the SDK after the
+            # MC server loads; anything else means a real problem.
+            deadline=$((SECONDS + 600))
+            while :; do
+              state=$(kubectl get gameservers.agones.dev -n ${cfg.namespace} \
+                -l app=${cfg.identity} -o jsonpath='{.items[0].status.state}' 2>/dev/null || true)
+              if [ "$state" = "Ready" ]; then
+                break
+              fi
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "mc-lobby-install: timed out waiting for a Ready lobby (last state: '$state')" >&2
+                exit 1
+              fi
+              sleep 5
+            done
           '';
         };
 
-        systemd.services.mc-lobby-autoscaler = lib.mkIf (k3s.role == "server") {
-          description = "Scale lobby pool to demand using RCON player counts";
-          after = [ "mc-lobby-install.service" ];
-          requires = [ "mc-lobby-install.service" ];
-          wantedBy = [ "multi-user.target" ];
-          restartIfChanged = true;
+        # Gitops timer: pull the manifests repo and re-apply every 60s. Tuning
+        # commits to aethralis-mc deploy through this path — no Nix commit, no
+        # system switch. ConfigMap hash changes roll the Deployments (and, via
+        # the apply script's Fleet ref rewrite + strategy Recreate, the
+        # GameServers) automatically. With the dev server enabled, the dev
+        # overlay (including its reposilite plugin refresh) is re-applied too.
+        systemd.services.mc-gitops-sync = lib.mkIf (k3s.role == "server") {
+          description = "Apply the aethralis-mc Gitops manifests to the k3s cluster";
+          after = [ "mc-lobby-install.service" ] ++ lib.optionals mcDevEnabled [ "mc-dev-install.service" ];
+          path = [
+            pkgs.git
+            pkgs.kubectl
+            pkgs.curl
+            pkgs.gawk
+          ];
           environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
-          path = [ pkgs.kubectl ];
-          serviceConfig = {
-            ExecStart = ''
-              ${pkgs.python3}/bin/python3 -u ${autoscalerPy} \
-                --interval ${toString cfg.autoscalerInterval} \
-                --label app=${cfg.identity} \
-                --deployment ${cfg.identity} \
-                --namespace ${cfg.namespace} \
-                --max-per-lobby ${toString cfg.maxPlayersPerLobby} \
-                --max-lobbies ${toString cfg.maxLobbies} \
-                --rcon-port ${toString cfg.rconPort} \
-                --rcon-password-file ${rconSecret}
-            '';
-            Restart = "always";
-            RestartSec = "10s";
+          serviceConfig.Type = "oneshot";
+          script = ''
+            set -euo pipefail
+            ${gitops}/bin/mc-gitops-apply prod
+            ${lib.optionalString mcDevEnabled "\n${gitops}/bin/mc-gitops-apply dev"}
+          '';
+        };
+
+        systemd.timers.mc-gitops-sync = lib.mkIf (k3s.role == "server") {
+          wantedBy = [ "timers.target" ];
+          partOf = [ "mc-gitops-sync.service" ];
+          timerConfig = {
+            OnBootSec = "2m";
+            OnUnitActiveSec = "60s";
+            RandomizedDelaySec = "15s";
           };
         };
       };

@@ -22,6 +22,15 @@ in
       config.nixos.modules.mc-lobby
       ../../hosts/minebox/mc-lobby.nix
 
+      config.nixos.modules.mc-hcf
+      ../../hosts/minebox/mc-hcf.nix
+
+      config.nixos.modules.mc-tntrun
+      ../../hosts/minebox/mc-tntrun.nix
+
+      config.nixos.modules.mc-dev
+      ../../hosts/minebox/mc-dev.nix
+
       config.nixos.modules.hardware-minebox
       ../../hosts/minebox/disko.nix
       ../../hosts/minebox/networking.nix

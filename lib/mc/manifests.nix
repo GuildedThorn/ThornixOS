@@ -1,11 +1,12 @@
-# Kubernetes manifests for the lobby pool and the Velocity proxy. Rendered from
-# the option values plus the content-addressed image tags produced by
-# lib/mc/images.nix.
+# Bootstrap manifests for the lobby pool: namespace + RBAC only. The full
+# workload (Fleet, FleetAutoscaler, Services, Deployments) and all runtime
+# config now live in the aethralis-mc Gitops repo (applied by lib/mc/
+# gitops.nix); these two stay so the install oneshot can create the
+# mc-secrets Secret and wire the SDK/allocation ServiceAccounts before the
+# repo apply runs. The repo apply is idempotent over both.
 {
   pkgs,
   cfg,
-  lobbyTag,
-  proxyTag,
 }:
 {
   namespace = pkgs.writeText "mc-namespace.yaml" ''
@@ -17,118 +18,61 @@
         app: thornix-mc
   '';
 
-  lobby = pkgs.writeText "mc-lobby.yaml" ''
-    apiVersion: apps/v1
-    kind: Deployment
-    metadata:
-      name: ${cfg.identity}
-      namespace: ${cfg.namespace}
-      labels:
-        app: ${cfg.identity}
-    spec:
-      replicas: 1
-      selector:
-        matchLabels:
-          app: ${cfg.identity}
-      strategy:
-        type: RollingUpdate
-        rollingUpdate:
-          maxSurge: 1
-          maxUnavailable: 0
-      template:
-        metadata:
-          labels:
-            app: ${cfg.identity}
-        spec:
-          containers:
-            - name: lobby
-              image: localhost/guildedthorn/mc-lobby:${lobbyTag}
-              imagePullPolicy: IfNotPresent
-              envFrom:
-                - secretRef:
-                    name: mc-secrets
-              ports:
-                - name: game
-                  containerPort: ${toString cfg.lobbyPort}
-                - name: rcon
-                  containerPort: ${toString cfg.rconPort}
-              readinessProbe:
-                tcpSocket:
-                  port: ${toString cfg.lobbyPort}
-                initialDelaySeconds: 15
-                periodSeconds: 10
-              lifecycle:
-                preStop:
-                  exec:
-                    command: ["sh", "-c", "sleep 5"]
-  '';
-
-  lobbyService = pkgs.writeText "mc-lobby-service.yaml" ''
+  # Per-namespace Agones RBAC. The Agones chart only wires the agones-sdk
+  # service account into the `default` namespace; every namespace running
+  # GameServers needs its own SA + RoleBinding against the shared ClusterRole
+  # (events + gameservers patch), which the injected SDK sidecar uses to report
+  # state, readiness, and list values. The velocity SA lets the proxy plugin
+  # POST/DELETE GameServerAllocations (the controller resolves them itself).
+  rbac = pkgs.writeText "mc-rbac.yaml" ''
     apiVersion: v1
-    kind: Service
+    kind: ServiceAccount
     metadata:
-      name: ${cfg.identity}
+      name: agones-sdk
       namespace: ${cfg.namespace}
-    spec:
-      selector:
-        app: ${cfg.identity}
-      ports:
-        - name: game
-          port: ${toString cfg.lobbyPort}
-          targetPort: ${toString cfg.lobbyPort}
-        - name: rcon
-          port: ${toString cfg.rconPort}
-          targetPort: ${toString cfg.rconPort}
-  '';
-
-  velocity = pkgs.writeText "mc-velocity.yaml" ''
-    apiVersion: apps/v1
-    kind: Deployment
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: agones-sdk-access
+      namespace: ${cfg.namespace}
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: agones-sdk
+    subjects:
+      - kind: ServiceAccount
+        name: agones-sdk
+        namespace: ${cfg.namespace}
+    ---
+    apiVersion: v1
+    kind: ServiceAccount
     metadata:
       name: mc-velocity
       namespace: ${cfg.namespace}
-      labels:
-        app: mc-velocity
-    spec:
-      replicas: 1
-      selector:
-        matchLabels:
-          app: mc-velocity
-      template:
-        metadata:
-          labels:
-            app: mc-velocity
-        spec:
-          containers:
-            - name: velocity
-              image: localhost/guildedthorn/mc-velocity:${proxyTag}
-              imagePullPolicy: IfNotPresent
-              envFrom:
-                - secretRef:
-                    name: mc-secrets
-              ports:
-                - name: proxy
-                  containerPort: ${toString cfg.lobbyPort}
-              readinessProbe:
-                tcpSocket:
-                  port: ${toString cfg.lobbyPort}
-                initialDelaySeconds: 15
-                periodSeconds: 5
-  '';
-
-  velocityService = pkgs.writeText "mc-velocity-service.yaml" ''
-    apiVersion: v1
-    kind: Service
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
     metadata:
-      name: mc-velocity
+      name: mc-velocity-allocations
       namespace: ${cfg.namespace}
-    spec:
-      type: LoadBalancer
-      selector:
-        app: mc-velocity
-      ports:
-        - name: proxy
-          port: ${toString cfg.lobbyPort}
-          targetPort: ${toString cfg.lobbyPort}
+    rules:
+      - apiGroups: ["allocation.agones.dev"]
+        resources: ["gameserverallocations"]
+        verbs: ["create", "delete"]
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: mc-velocity-allocations
+      namespace: ${cfg.namespace}
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: mc-velocity-allocations
+    subjects:
+      - kind: ServiceAccount
+        name: mc-velocity
+        namespace: ${cfg.namespace}
   '';
 }

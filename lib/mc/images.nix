@@ -2,6 +2,11 @@
 # content-addressed: any change to baked config, entrypoints, JVM, or server
 # jars yields a new tag, so `kubectl apply` rolls pods even under
 # imagePullPolicy: IfNotPresent.
+#
+# Plugin jars are NOT baked: the entrypoint fetches the pins listed in
+# /opt/plugin-pins.txt at startup (a Gitops ConfigMap file owned by
+# aethralis-mc — see lib/mc/entrypoints.nix). Plugin iteration deploys
+# through the gitops repo alone and never rolls these tags.
 {
   pkgs,
   cfg,
@@ -9,7 +14,7 @@
   entrypoints,
 }:
 let
-  inherit (entrypoints) lobbyEntrypoint proxyEntrypoint;
+  inherit (entrypoints) lobbyEntrypoint proxyEntrypoint caBundle;
 
   shortHash = s: builtins.substring 0 12 (builtins.hashString "sha256" s);
 
@@ -19,8 +24,11 @@ let
       + configs.paperGlobal
       + configs.whitelistJson
       + configs.opsJson
+      + configs.lobbyBukkitYml
       + toString lobbyEntrypoint
       + toString pkgs.coreutils
+      + toString pkgs.curl
+      + toString caBundle
       + pkgs.jdk25.version
       + pkgs.papermc.version
     )
@@ -31,6 +39,8 @@ let
       configs.velocity
       + toString proxyEntrypoint
       + toString pkgs.coreutils
+      + toString pkgs.curl
+      + toString caBundle
       + pkgs.jdk25.version
       + pkgs.velocity.version
     )
@@ -52,8 +62,10 @@ let
       pkgs.coreutils
       pkgs.jdk25
       pkgs.gnused
+      pkgs.curl
       mcJars
       lobbyEntrypoint
+      caBundle
     ];
     extraCommands = ''
       mkdir -p ./opt ./data
@@ -61,6 +73,7 @@ let
       printf '%s' '${configs.paperGlobal}' > ./opt/paper-global.yml.tmpl
       printf '%s' '${configs.whitelistJson}' > ./opt/whitelist.json
       printf '%s' '${configs.opsJson}' > ./opt/ops.json
+      printf '%s' '${configs.lobbyBukkitYml}' > ./opt/bukkit.yml
     '';
     config = {
       WorkingDir = "/data";
@@ -75,8 +88,10 @@ let
       pkgs.coreutils
       pkgs.jdk25
       pkgs.gnused
+      pkgs.curl
       mcJars
       proxyEntrypoint
+      caBundle
     ];
     extraCommands = ''
       mkdir -p ./opt ./data

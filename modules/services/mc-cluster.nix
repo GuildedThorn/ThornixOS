@@ -99,6 +99,19 @@
             default = "4d0655f27fb5cb8a619b54bbae2ab0ca826227759c82f5641cd503dfd2721125";
           };
         };
+
+        gitops = {
+          repo = lib.mkOption {
+            type = lib.types.str;
+            default = "https://forgejo.guildedthorn.arpa/Aethralis/aethralis-mc.git";
+            description = "Manifests + runtime config repo applied by the gitops timer.";
+          };
+
+          branch = lib.mkOption {
+            type = lib.types.str;
+            default = "main";
+          };
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -135,6 +148,11 @@
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = "15m";
+            # Self-heal: a failed apply would otherwise wedge in failed state
+            # (switch-to-configuration does not re-run a failed oneshot), so a
+            # fix commit would deploy yet leave the cluster stale. Retry every 30s.
+            Restart = "on-failure";
+            RestartSec = "30s";
             ExecStartPre = "${waitForK3s}";
             ExecStart = "${installAgones}";
           };

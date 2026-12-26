@@ -292,6 +292,15 @@
             keep-derivations = lib.mkForce false;
           };
 
+          # Shared Gradle home for Aethralis CI builds. All gradle derivations
+          # (sandbox=false) reuse one module cache + wrapper dists, so maven
+          # central is hit once per artifact instead of once per build —
+          # central rate-limits this host's egress IP (429s) under load.
+          # Owned by the builder user; gradle handles concurrent access.
+          systemd.tmpfiles.rules = [
+            "d /var/lib/hydra-gradle-home 0755 hydra-builder hydra -"
+          ];
+
           # Hydra maintains GC roots for retained builds. Collect everything
           # else daily so transient source/build paths cannot strand the
           # queue runner at its free-space safety threshold.
