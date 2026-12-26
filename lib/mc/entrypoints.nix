@@ -13,12 +13,15 @@
 rec {
   # CA bundle for the runtime fetch: public roots (GitHub release jars) plus
   # the ThornCloud/Anvil chain securing the LAN-only reposilite. Baked into
-  # every image and exported as SSL_CERT_FILE by the entrypoints.
-  caBundle = pkgs.runCommand "mc-ca-bundle" { } ''
+  # every image and exported as SSL_CERT_FILE by the entrypoints. Wrapped in
+  # a directory because buildLayeredImage's symlinkJoin (lndir) rejects bare
+  # regular-file contents entries.
+  caBundle = pkgs.runCommand "mc-ca-bundle-dir" { } ''
+    mkdir -p $out/etc/ssl/certs
     cat ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt \
       ${../../certs/ThornCloud_CA.crt} \
       ${../../certs/anvil-intermediate.crt} \
-      > $out
+      > $out/etc/ssl/certs/ca-bundle.crt
   '';
 
   # Fetch the pinned plugin jars from /opt/plugin-pins.txt when present. An
@@ -65,8 +68,8 @@ rec {
         set -euo pipefail
         : "''${FORWARDING_SECRET:?FORWARDING_SECRET is required}"
         : "''${RCON_PASSWORD:?RCON_PASSWORD is required}"
-        export SSL_CERT_FILE=${caBundle}
-        export CURL_CA_BUNDLE=${caBundle}
+        export SSL_CERT_FILE=${caBundle}/etc/ssl/certs/ca-bundle.crt
+        export CURL_CA_BUNDLE=${caBundle}/etc/ssl/certs/ca-bundle.crt
         ${fetchPinnedPlugins}
         ${pkgs.gnused}/bin/sed \
           -e "s|__RCON_PASSWORD__|''${RCON_PASSWORD}|g" \
@@ -106,8 +109,8 @@ rec {
       #!${pkgs.runtimeShell}
       set -euo pipefail
       : "''${FORWARDING_SECRET:?FORWARDING_SECRET is required}"
-      export SSL_CERT_FILE=${caBundle}
-      export CURL_CA_BUNDLE=${caBundle}
+      export SSL_CERT_FILE=${caBundle}/etc/ssl/certs/ca-bundle.crt
+      export CURL_CA_BUNDLE=${caBundle}/etc/ssl/certs/ca-bundle.crt
       ${fetchPinnedPlugins}
       printf '%s' "''${FORWARDING_SECRET}" > /data/forwarding.secret
       cp /opt/velocity.toml.tmpl /data/velocity.toml
