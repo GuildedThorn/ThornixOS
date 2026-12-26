@@ -30,6 +30,9 @@ rec {
   fetchPinnedPlugins = ''
     if [ -f /opt/plugin-pins.txt ]; then
       mkdir -p /data/plugins
+      # The baked images ship no /tmp (the JVM would create it later, but the
+      # fetch runs before exec), so materialise it before writing the netrc.
+      mkdir -p /tmp
       repo_host=$(printf '%s' "''${REPOSILITE_URL:-https://reposilite.guildedthorn.arpa/private}" | ${pkgs.gnused}/bin/sed -E 's|^https?://([^/]+).*|\1|')
       printf 'machine %s\n  login %s\n  password %s\n' \
         "$repo_host" "''${REPOSILITE_USER:-s}" "''${REPOSILITE_PASSWORD:?REPOSILITE_PASSWORD is required for plugin pins}" > /tmp/.netrc
