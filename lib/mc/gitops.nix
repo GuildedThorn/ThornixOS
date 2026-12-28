@@ -99,6 +99,15 @@ pkgs.writeShellScriptBin "mc-gitops-apply" ''
   set -euo pipefail
   export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 
+  # One shared working tree and rendered.yaml: serialize concurrent applies.
+  # During a system switch the install oneshots run prod and dev in parallel;
+  # interleaving let one overlay's `git reset --hard` revert the other's image
+  # sed (the dev deployment briefly came up on `:latest`), and the shared
+  # rendered.yaml let prod's prune loop read dev's output and delete the live
+  # prod ConfigMaps out from under initializing pods.
+  exec 9>/var/lib/mc-gitops.lock
+  ${pkgs.util-linux}/bin/flock 9
+
   DIR=/var/lib/mc-gitops
   if [ ! -d "$DIR/.git" ]; then
     git clone --depth 1 --branch ${lib.escapeShellArg branch} ${lib.escapeShellArg repoUrl} "$DIR"
