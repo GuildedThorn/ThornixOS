@@ -17,7 +17,10 @@ in
       ../../hosts/ephemeris/secrets.nix
 
       {
-        thorn.ephemeris.enable = true;
+        thorn.ephemeris = {
+          enable = true;
+          vault.gitUrl = "https://github.com/GuildedThorn/knowledge-base.git";
+        };
         users.users.root.openssh.authorizedKeys.keys = adminSshKeys;
       }
     ];
